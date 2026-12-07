@@ -995,7 +995,7 @@ class NewIFU(implicit p: Parameters) extends XSModule
       val pc   = f3_pc(i)
       val code = io.toIbuffer.bits.instrs(i)
       val seq  = PerfCCT.createInstMetaAtFetch(idx, pc, code, enqVec(i), clock, reset)
-      val res  = 0.U.asTypeOf(new InstSeqNum)
+      val res  = WireDefault(0.U.asTypeOf(new InstSeqNum))
       res.seqNum := seq
       // leave uopIdx to 0.U
       res
