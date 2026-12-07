@@ -314,6 +314,7 @@ object xiangshan extends XiangShanModule with HasChisel with ScalafmtModule {
   override def forkArgs = forkArgsTask()
 
   override def ivyDeps = super.ivyDeps() ++ Agg(
+    ivy"org.scalatest::scalatest:3.2.19",
     ivy"io.circe::circe-yaml:1.15.0",
     ivy"io.circe::circe-generic-extras:0.14.4"
   )
