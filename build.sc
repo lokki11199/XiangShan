@@ -35,16 +35,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import scala.util.matching.Regex
 
-val defaultScalaVersion = "2.13.15"
+val defaultScalaVersion = "2.13.17"
 val pwd = os.Path(sys.env("MILL_WORKSPACE_ROOT"))
 
 def defaultVersions = Map(
-  "chisel"        -> ivy"org.chipsalliance::chisel:6.7.0",
-  "chisel-plugin" -> ivy"org.chipsalliance:::chisel-plugin:6.7.0",
+  "chisel"        -> ivy"org.chipsalliance::chisel:7.2.0",
+  "chisel-plugin" -> ivy"org.chipsalliance:::chisel-plugin:7.2.0",
   "chiseltest"    -> ivy"edu.berkeley.cs::chiseltest:6.0.0"
 )
 /* resolve firtool dependency */
-import $ivy.`org.chipsalliance::chisel:6.7.0`
+import $ivy.`org.chipsalliance::chisel:7.2.0`
 import $ivy.`org.chipsalliance::firtool-resolver:1.3.0`
 
 trait HasChisel extends SbtModule {
@@ -314,7 +314,6 @@ object xiangshan extends XiangShanModule with HasChisel with ScalafmtModule {
   override def forkArgs = forkArgsTask()
 
   override def ivyDeps = super.ivyDeps() ++ Agg(
-    defaultVersions("chiseltest"),
     ivy"io.circe::circe-yaml:1.15.0",
     ivy"io.circe::circe-generic-extras:0.14.4"
   )
