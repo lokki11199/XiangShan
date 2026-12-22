@@ -26,7 +26,7 @@
 *   KEEP (CoreResetKeepL1)  : L1D keeps its lines: meta, error flags and tags are on the tile reset, no array is
 *                             accessed while the core is isolated (freeze); Probes wait in L2 meanwhile.
 *
-* Sequence (CoreResetCtrl), started by a level request that is never cancelled and never lost:
+* Sequence (CoreResetCtrl), started by a level request, held until busy; once seen it is never cancelled:
 *   sQuiesce  the non-coherent agents are closed, the DCache takes no new miss; wait for the outstanding ones
 *   sDrain    channels A and B of L1D are closed; wait until every gate and the DCache are empty
 *   sIso      one cycle: everything is isolated, the core is not yet in reset
@@ -211,7 +211,7 @@ class CoreResetCtrl(rstCycles: Int = 100) extends Module {
     }
     is (sQuiesce) {
       // B stays open until no request of the core is outstanding on A: L2 may need a Probe of L1D to answer it.
-      // Neither condition depends on Probes, so a stream of snoops cannot hold the sequence here.
+      // Neither condition waits for Probes to end; a refill can only be delayed by them (MainPipe arbitration).
       when (missIdle && io.earlyQuiet) { state := sDrain }
     }
     is (sDrain) {

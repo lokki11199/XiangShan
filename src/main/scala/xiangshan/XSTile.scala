@@ -49,7 +49,7 @@ class XSTile()(implicit p: Parameters) extends LazyModule
   val memory_port = if (enableCHI && enableL2) None else Some(l2top.inner.memory_port.get)
   val tl_uncache = l2top.inner.mmio_port
   val sep_tl_opt = l2top.inner.sep_tl_port_opt
-  val beu_int_source = l2top.inner.beu_int_node
+  val beu_int_source = l2top.inner.beu.intNode
   val core_reset_sink = BundleBridgeSink(Some(() => Reset()))
   val clint_int_node = l2top.inner.clint_int_node
   val plic_int_node = l2top.inner.plic_int_node
@@ -68,10 +68,10 @@ class XSTile()(implicit p: Parameters) extends LazyModule
   }
   // a gate on every TileLink edge of XSCore; without EnableCoreReset the edge is upstream's
   val coreGates = scala.collection.mutable.ListBuffer[TLQuiesceGate]()
-  private def gated(name: String, early: Boolean)(source: TLOutwardNode): TLOutwardNode =
+  private def gated(name: String, early: Boolean, answerProbes: Boolean = false)(source: TLOutwardNode): TLOutwardNode =
     if (!EnableCoreReset) source
     else {
-      val gate = LazyModule(new TLQuiesceGate(name, early, answerProbes = name == "l1d" && !CoreResetKeepL1))
+      val gate = LazyModule(new TLQuiesceGate(name, early, answerProbes))
         .suggestName(s"gate_$name")
       coreGates += gate
       gate.node := source
@@ -88,7 +88,7 @@ class XSTile()(implicit p: Parameters) extends LazyModule
   // =========== Components' Connection ============
   // L1 to l1_xbar
   coreParams.dcacheParametersOpt.map { _ =>
-    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := gated("l1d", early = false)(
+    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := gated("l1d", early = false, answerProbes = !CoreResetKeepL1)(
       memBlock.dcache_port := memBlock.l1d_to_l2_buffer.node := memBlock.dcache.clientNode)
   }
 
@@ -153,8 +153,9 @@ class XSTile()(implicit p: Parameters) extends LazyModule
       val dft_reset = Option.when(hasMbist)(Input(new DFTResetSignals()))
       val l2_flush_en = Option.when(EnablePowerDown) (Output(Bool()))
       val l2_flush_done = Option.when(EnablePowerDown) (Output(Bool()))
-      // reset of XSCore alone. Requests: asynchronous levels from flip-flops, held until core_reset_busy; never
-      // cancelled. debug_reset: ndmreset, hart_reset: hartreset of this hart, core_reset_req: the cluster
+      // reset of XSCore alone. Requests: asynchronous levels from flip-flops, held until core_reset_busy
+      // and for at least 16 tile cycles; once seen a request is never cancelled.
+      // debug_reset: ndmreset, hart_reset: hartreset of this hart, core_reset_req: the cluster
       val debug_reset = Option.when(EnableCoreReset) (Input(Bool()))
       val hart_reset = Option.when(EnableCoreReset) (Input(Bool()))
       val core_reset_req = Option.when(EnableCoreReset) (Input(Bool()))
@@ -290,13 +291,11 @@ class XSTile()(implicit p: Parameters) extends LazyModule
       ctl.idle := l1.idle
       ctl.coreInReset := core.module.io.resetInFrontend
 
-      // the reset of XSCore and of the bus error unit, which holds errors of the software that ran before
+      // the reset of XSCore alone: the bus error unit keeps the errors logged before
       val coreBaseReset = if (debugOpts.ResetGen) l2top.module.reset_core.asBool else reset.asBool
       val xscoreReset =
         withClockAndReset(clock, (coreBaseReset || ctl.coreReset).asAsyncReset) { ResetGen(io.dft_reset) }
       core.module.reset := xscoreReset
-      l2top.module.io.beu_ctl.get.reset := xscoreReset
-      l2top.module.io.beu_ctl.get.mask := ctl.busy
       l1.keep.foreach { k =>
         k.freeze := ctl.isolate
         k.reset := withClockAndReset(clock, coreBaseReset.asAsyncReset) { ResetGen(io.dft_reset) }
