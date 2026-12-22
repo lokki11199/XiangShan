@@ -10,7 +10,7 @@
 #                                        fail with "no ReleaseAck"; its build is removed after its runs).
 #                                        Lines and the summary go to $RESULTS (default build/cl2/results_cl2.txt).
 #   scripts/run_cl2.sh all               elab, then run
-# env: RESULTS, CL2_TIMEOUT (seconds per run, 900), VJ (Verilator -j, 4)
+# env: RESULTS, CL2_TIMEOUT (seconds per run, 900), VJ (Verilator -j, 4), CL2_JOBS (parallel Q5 runs, 3)
 # Exit code 0: no failed run, every mutant run caught, nothing skipped.
 cd "$(dirname "$0")/.." || exit 2
 V=$PWD
@@ -128,12 +128,23 @@ run_all() {
   local out=${RESULTS:-$B/results_cl2.txt} line s c runs=0 pass=0 fail=0 mruns=0 caught=0 skipped=0
   mkdir -p "$(dirname "$out")" $B
   : > "$out"
-  for c in Q1:1 Q2:1 Q3:1 Q4:1 $(for s in $(seq 1 20); do echo Q5:$s; done); do
-    line=$(one "${c%:*}" "${c#*:}")
+  for c in Q1 Q2 Q3 Q4; do
+    line=$(one $c 1)
     echo "$line" | tee -a "$out"
     runs=$((runs+1))
     case "$line" in *"RESULT: PASS"*) pass=$((pass+1)) ;; *) fail=$((fail+1)) ;; esac
   done
+  # Q5: the seeds run in parallel (the build exists by now), the lines are collected in the order of the seeds
+  local tmp
+  tmp=$(mktemp -d)
+  seq 1 20 | xargs -P ${CL2_JOBS:-3} -I{} bash -c '"$1" Q5 "$2" > "$3/$2"' _ "$V/scripts/run_cl2.sh" {} "$tmp"
+  for s in $(seq 1 20); do
+    line=$(cat "$tmp/$s")
+    echo "$line" | tee -a "$out"
+    runs=$((runs+1))
+    case "$line" in *"RESULT: PASS"*) pass=$((pass+1)) ;; *) fail=$((fail+1)) ;; esac
+  done
+  rm -rf "$tmp"
   for c in Q1 Q2 Q3 Q4; do
     line=$(one $c 1 $MUTANT)
     local rc=$?

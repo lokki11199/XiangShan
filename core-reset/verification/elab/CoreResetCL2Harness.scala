@@ -23,7 +23,7 @@ import freechips.rocketchip.tile.MaxHartIdBits
 import freechips.rocketchip.tilelink._
 import huancun.{AliasField, BankBitsKey, PrefetchField}
 import coupledL2.{EnableCHI, EnableL2ClockGate, L2ParamKey, VaddrField}
-import coupledL2.tl2chi.{CHIAddrWidthKey, CHIIssue, NonSecureKey, TL2CHICoupledL2}
+import coupledL2.tl2chi.{CHIAddrWidthKey, CHIIssue, CHIQoSKey, NonSecureKey, TL2CHICoupledL2}
 import openLLC.RNLinkMonitor
 import utility.{ChiselDB, Constantin, LogUtilsOptionsKey, PerfCounterOptionsKey, ReqSourceField}
 
@@ -324,6 +324,7 @@ object CoreResetCL2Elab {
       case CHIIssue => config(CHIIssue)
       case CHIAddrWidthKey => config(CHIAddrWidthKey)
       case NonSecureKey => config(NonSecureKey)
+      case CHIQoSKey => config(CHIQoSKey)
       case BankBitsKey => 0
       case MaxHartIdBits => config(MaxHartIdBits)
       case LogUtilsOptionsKey => config(LogUtilsOptionsKey)

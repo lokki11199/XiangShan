@@ -39,6 +39,9 @@ depth $DEPTH"
     echo "read -formal -sv -DSYNTHESIS -DFORMAL $(for f in $RTL; do printf '%s ' "$(basename "$f")"; done) cr_ctl_models.sv eq_chisel.sv"
     [ -n "$chp" ] && echo "chparam -set $chp $top"
     echo "prep -top $top"
+    # the out-of-range positions of a packed array index ($shiftx) become 'x when mapped to gates and abc takes no
+    # x: map here and make them free values (more behaviours, not fewer)
+    echo "flatten; techmap; opt -fast; setundef -anyseq"
     echo "[files]"
     for f in $RTL; do echo "$f"; done
     echo "$VER/model/cr_ctl_models.sv"
