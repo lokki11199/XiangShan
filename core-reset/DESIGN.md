@@ -1,313 +1,392 @@
 # Сброс XSCore без сброса L2 — дизайн v6
 
 Ветка `core-reset-v6`, база `kunminghu-v2` = 7b16188 (CoupledL2 55d8e69). Документ — спецификация для
-исполнителя и ревьюера. Номера строк XiangShan — по 7b16188, CoupledL2 — по 55d8e69, TileLink — по
-спецификации 1.9.3 (`[@раздел]`). Код v5 доступен как `git show core-reset-v5:<путь>`; там, где v6 берёт
-его без изменений, это сказано явно.
+исполнителя и ревьюера. Номера строк XiangShan — по 7b16188, CoupledL2 — по 55d8e69,
+TileLink — по спецификации 1.9.3 (`[@раздел]`). Редакция 3, 22.12.2026; решения — раздел 12.
 
-Редакция 2 (16.11.2026): учтены независимое ревью и решения пользователя —
-`core-reset/review/DESIGN_review_1.md`; сводка — раздел 12.
-
-Обозначения режимов: **FULL** — `CoreResetKeepL1 = false` (по умолчанию), **KEEP** — `CoreResetKeepL1 = true`.
+Режимы: **FULL** — `CoreResetKeepL1 = false` (по умолчанию), **KEEP** — `CoreResetKeepL1 = true`.
 
 ---
 
 ## 1. Требования и параметры
 
-### 1.1. Требования (решение пользователя 15.11.2026)
+### 1.1. Требования
 
 1. Сбрасывается только XSCore (ядро + L1) по `ndmreset` / `hartreset` Debug Module или по запросу кластера.
    L2 (CoupledL2, tl2chi) и CHI-порт тайла работают, кредиты и LINKACTIVE не меняются.
-2. FULL (по умолчанию): L1D после сброса пуста (meta, error, tag — на сбросе ядра, как в upstream). Пока ядро в
-   сбросе, гейт L1D сам отвечает на каждый Probe `ProbeAck NtoN`. Обхода (sweep / flush) нет вообще.
+2. FULL: L1D после сброса пуста (meta, error, tag — на сбросе ядра, как в upstream). Пока ядро изолировано, гейт
+   L1D сам отвечает на каждый Probe `ProbeAck NtoN`. Обхода строк (sweep / flush) нет.
 3. KEEP: всё состояние, нужное для целостности строк L1D, — в домене сброса тайла; Probe к L1D во время
-   сброса держится; массивы защищены от записи (freeze).
-4. Изоляция домена сброса ядра включается **не меньше чем за один такт до** установки сброса ядра.
-5. Из v5 остаются: сброс-уровень (пока держат запрос, не меньше `rstCycles` = 100 тактов); раннее закрытие A
-   некогерентных агентов с первого такта последовательности; точные флаги пустоты DCache; закрытие B с
-   первого такта sDrain и решение по `quiet` текущего такта.
-6. DCache опустошается перед сбросом в обоих режимах (нет незавершённых Acquire / Release / GrantAck /
-   ProbeAck; MissQueue, WritebackQueue, MainPipe, ProbeQueue пусты), но строки не обходятся.
+   сброса держится; массивы защищены от обращений (freeze).
+4. Изоляция домена сброса ядра включается не меньше чем за один полный такт до установки сброса ядра.
+5. Сброс-уровень: пока держат запрос, но не меньше `rstCycles` = 100 тактов.
+6. A некогерентных агентов закрыт с первого такта последовательности; B закрыт с первого такта sDrain.
+7. В точке сброса нет незавершённых транзакций (Acquire / Grant / GrantAck, Release / ReleaseAck, Probe / ProbeAck,
+   Get / Put). Это определяется точными флагами и счётчиками, фиксированных ожиданий нет.
+8. Ни один запрос сброса не теряется, `busy` между сбросами подряд не падает.
+9. Устройство ошибок шины (BEU) сбрасывается вместе с ядром.
+10. `EnableCoreReset = false` — RTL upstream без изменений. Подмодули не меняются.
 
 ### 1.2. Параметры
 
 | Параметр | Где | По умолчанию | Что строит |
 |---|---|---|---|
-| `EnableCoreReset` | `SoCParameters` (`system/SoC.scala`, после `EnablePowerDown`, стр. 144), `HasSoCParameter`; ключ YAML `EnableCoreReset` (`top/YamlParser.scala`) | `false` | `false` — RTL upstream без изменений (см. 5.0). `true` — гейты, `TLResetIsolation`, `CoreResetCtrl`, `DCacheQuiesceUnit`, порты запроса |
-| `CoreResetKeepL1` | там же; ключ YAML `CoreResetKeepL1` | **`false`** (в v5 было `true`) | `false` — FULL: массивы L1D на сбросе ядра, `ackProbe`. `true` — KEEP: meta / error / tag на сбросе тайла, `holdProbe`, `freeze` (запись всех массивов, чтение SRAM и meta / error). Имеет смысл только с `EnableCoreReset` |
-| `rstCycles` | аргумент `CoreResetCtrl` | 100 | минимальная длина сброса, `require(100 ≤ rstCycles < 255)` [@3.2.2] |
-| `isoCycles` | аргумент `CoreResetCtrl` | 1 | опережение изоляции, тактов; `require(1 ≤ isoCycles ≤ 16)`, для KEEP — `require(isoCycles ≤ 2)` (см. 4.3) |
+| `EnableCoreReset` | `SoCParameters`, `HasSoCParameter`; ключ YAML `EnableCoreReset` | `false` | `true` — гейты, `CoreResetCtrl`, маски, порты запроса, сброс BEU |
+| `CoreResetKeepL1` | там же; ключ YAML `CoreResetKeepL1` | `false` | `false` — FULL, `true` — KEEP. Без `EnableCoreReset` — ошибка elaboration |
+| `rstCycles` | аргумент `CoreResetCtrl` | 100 | минимальная длина сброса, `require(100 ≤ rstCycles < 255)` [@3.2.2]; в YAML не выносится |
 
-`rstCycles` и `isoCycles` в `SoCParameters` и YAML не выносятся (решение 16.11.2026).
+Контроллер одинаков для FULL и KEEP. Режим задают два параметра elaboration: `answerProbes` гейта L1D
+(= `!CoreResetKeepL1`) и поле `keep` бандла `L1ResetIO` (есть только в KEEP).
 
-### 1.3. Имена (изменение относительно v5; приняты 16.11.2026)
-
-Flush в v6 нет, поэтому: состояние `sFlush` → **`sQuiesce`**; `DCacheFlushUnit` → **`DCacheQuiesceUnit`**; файл
-`mainpipe/FlushUnit.scala` → **`mainpipe/QuiesceUnit.scala`**; `flushBlock` → `quiesceBlock`; порт
-`metaReset` / `l1_meta_reset` → `keepReset` / `l1_keep_reset` (на нём три массива: meta, error, tag). Новое
-состояние **`sIso`**. Глоссарий `CLAUDE.md` дополнить: «опережение изоляции (sIso)», sQuiesce вместо sFlush.
+`EnableCoreReset` поддержан для XSNoCTop / XSTileWrap с CHI, L2 и настоящей DCache. XSTop, предвыборка L1 → L3
+(TL-L3) и FakeDCache — ошибка elaboration (`require`, 5.10, 5.13).
 
 ---
 
 ## 2. Контроллер `CoreResetCtrl`
 
-Модуль в домене такта и сброса тайла. `class CoreResetCtrl(keepL1: Boolean, rstCycles: Int = 100, isoCycles: Int = 1)`;
-`require(rstCycles >= 100 && rstCycles < 255)`, `require(isoCycles >= 1 && isoCycles <= 16)`,
-`require(!keepL1 || isoCycles <= 2)`.
+Модуль в домене такта и сброса тайла.
 
-### 2.1. Состояния и переходы
-
-```
-sIdle    --req-->                                              sQuiesce  (busy := 1)
-sQuiesce --l1Done && earlyQuiet-->                             sDrain
-sDrain   --gatesQuiet && l1Done && l1Idle (тот же такт)-->     sIso      (isolate := 1, cnt := 0)
-sIso     --cnt == isoCycles-1-->                               sReset    (coreReset := 1, cnt := 0)
-sReset   --cnt >= rstCycles && !req-->                         sRelease  (coreReset := 0, releasing := 1)
-sRelease --coreUp && !req-->                                   sIdle     (isolate := 0, releasing := 0, busy := 0)
-sRelease --coreUp &&  req-->                                   sQuiesce  (isolate := 0, releasing := 0; busy остаётся 1)
-```
-
-Регистры (все `RegInit`, сброс тайла): `state` (6 значений), `cnt` (8 бит), `busy`, `isolate`, `coreReset`,
-`releasing`. Квалификаторы сигналов из домена ядра — только регистры (`isolate`, `releasing`), а не декод
-`state`: декод многобитного `state` может дать иголку на переходе, а квалификатор RDC обязан быть без иголок.
+### 2.1. Код
 
 ```scala
-val l1Done = io.l1.done && !isolate              // core reset domain: looked at only while the core runs
-val l1Idle = io.l1.idle && !isolate
-val coreUp = releasing && io.l1.alive && !io.coreInReset   // core reset domain: only at the synchronous release
-
-switch (state) {
-  is (sIdle)    { when (io.req) { state := sQuiesce; busy := true.B } }
-  is (sQuiesce) { when (l1Done && io.earlyQuiet) { state := sDrain } }
-  is (sDrain)   { when (io.gatesQuiet && l1Done && l1Idle) { state := sIso; isolate := true.B; cnt := 0.U } }
-  is (sIso)     { cnt := cnt + 1.U
-                  when (cnt === (isoCycles - 1).U) { state := sReset; coreReset := true.B; cnt := 0.U } }
-  is (sReset)   { when (cnt < rstCycles.U) { cnt := cnt + 1.U }
-                  when (cnt >= rstCycles.U && !io.req) { state := sRelease; coreReset := false.B; releasing := true.B } }
-  is (sRelease) { when (coreUp) { isolate := false.B; releasing := false.B
-                    when (io.req) { state := sQuiesce } .otherwise { state := sIdle; busy := false.B } } }
-}
-```
-
-### 2.2. Выходы по состояниям
-
-| Выход | Выражение | sIdle | sQuiesce | sDrain | sIso | sReset | sRelease |
-|---|---|---|---|---|---|---|---|
-| `busy`, `hartInReset`, `earlyBlock` | регистр `busy` | 0 | 1 | 1 | 1 | 1 | 1 |
-| `l1.req` | `sQuiesce \|\| sDrain \|\| sIso` | 0 | 1 | 1 | 1 | 0 | 0 |
-| `gateBlock` (A L1D) | `sDrain \|\| isolate` | 0 | 0 | 1 | 1 | 1 | 1 |
-| `holdProbe`, FULL | `sDrain \|\| sIso` | 0 | 0 | 1 | 1 | 0 | 0 |
-| `ackProbe`, FULL | `sReset \|\| sRelease` | 0 | 0 | 0 | 0 | 1 | 1 |
-| `holdProbe`, KEEP | `sDrain \|\| isolate` | 0 | 0 | 1 | 1 | 1 | 1 |
-| `ackProbe`, KEEP | `false.B` | 0 | 0 | 0 | 0 | 0 | 0 |
-| `isolate` | регистр | 0 | 0 | 0 | 1 | 1 | 1 |
-| `l1.freeze` | KEEP: `isolate`; FULL: `false.B` | 0 | 0 | 0 | 1 / 0 | 1 / 0 | 1 / 0 |
-| `coreReset`, `inReset` | регистр `coreReset` | 0 | 0 | 0 | 0 | 1 | 0 |
-
-Пояснения:
-
-- **sQuiesce** (бывший sFlush). A некогерентных закрыт (`earlyBlock`), DCache блокирует store / atomic / CMO /
-  новые промахи и доводит начатое (`l1.req`). B открыт: Get некогерентного агента к строке, которую L1D
-  держит в TRUNK / TIP, ждёт в CoupledL2 Probe к L1D, поэтому выход — только при `earlyQuiet` (v5, §4.2).
-- **sDrain**. A L1D и B закрыты с первого такта (`holdProbe` — функция `state`). Решение — по `quiet`
-  текущего такта. В обоих режимах Probe в sDrain **держится**: L1D ещё держит строки, отвечать за неё нельзя,
-  а пускать новый Probe — значит не выйти из sDrain.
-- **sIso**. Изоляция и freeze включены, сброса ещё нет. Ядро живо, но снаружи его уже не видно. `l1.req`
-  остаётся 1: иначе DCache сняла бы блокировку и store из sbuffer вошёл бы в MainPipe за такт до сброса.
-  Probe держится и в FULL: гейт отвечает NtoN только тогда, когда L1D действительно сбрасывается.
-- **sReset**. `coreReset = 1` не меньше `rstCycles + 1` тактов и до снятия запроса.
-- **sRelease**. `coreReset = 0`, цепочка ResetGen ядра выходит из сброса синхронно; изоляция держится до
-  `coreUp` (DCache вне сброса и frontend вне сброса — последний в цепочке, `Frontend.scala:452`).
-
-### 2.3. Опережение изоляции: времянка (isoCycles = 1)
-
-```
-такт            T-1     T       T+1     T+2 ...  X       X+1 ...  U       U+1
-state           sDrain  sDrain  sIso    sReset   sReset  sRelease sRelease sIdle
-gatesQuiet&done   0       1      1       -        -        -        -       -
-isolate (рег.)    0       0      1       1        1        1        1       0
-freeze (KEEP)     0       0      1       1        1        1        1       0
-coreReset (рег.)  0       0      0       1        1        0        0       0
-сброс ядра        0       0      0      асинхр.↑  1      синхр.↓ по цепочке ResetGen
-alive, !feReset   1       1      1       0        0        0        1       1
-req               -       -      -       -        0        -        -       -
-```
-
-- Фронт T→T+1: `isolate := 1`. Весь такт T+1 зажимы (гейты, `isoReset` / `isoHold`, freeze) стоят, а ядро ещё
-  не в сбросе: его выходы меняются только синхронно. На фронте T+1→T+2 триггеры тайла захватывают уже
-  зажатые значения.
-- Фронт T+1→T+2: `coreReset := 1`. Сеть сброса ядра (`ResetGen` в XSTile, `ResetGen.scala:28–44`: установка
-  асинхронная, снятие через 3 триггера) поднимается после этого фронта; выходы ядра меняются в такте T+2
-  в произвольный момент — зажимы стоят уже полный такт.
-- Запись, зарегистрированная на один такт позже s3 (`L1CohMetaArray` — `s1_way_wen`,
-  `AsynchronousMetaArray.scala:117–122`; `BankedDataArray` — `wen_reg`, `BankedDataArray.scala:940–945`;
-  SRAM DCache — `latency = 1`), от s3 в такте T-1 фиксируется на фронте T→T+1. В такте решения T freeze = 0,
-  так что запись проходит; до асинхронного сброса остаётся ещё такт T+1. Замечание ревью v5 про «нулевой
-  запас» снято: запас теперь `isoCycles` тактов.
-- Снятие: фронт X→X+1 `coreReset := 0`; ядро выходит из сброса синхронно, по цепочке
-  XSTile → MemBlock → {DCache, backend} → frontend (по 3 такта на ступень). В такте U контроллер видит
-  `alive = 1` и `resetInFrontend = 0` (оба значения установились на фронте, начинающем U, или раньше); на
-  фронте U→U+1 `isolate := 0`. Изоляция снимается не раньше чем через полный такт после выхода последнего
-  домена ядра из сброса.
-
-### 2.4. Запрос, `busy`, `hartInReset` (находки ревью (b), (e))
-
-- **Запрос — уровень, фиксируется и не отменяется.** Один такт `req` в sIdle запускает всю
-  последовательность. Это оставлено намеренно: запрос сброса, который увидели, обязан закончиться сбросом
-  (отладчик, поднявший и сразу снявший `ndmreset`, ждёт `havereset`). Сброс снимается, когда `req = 0` и
-  прошло `rstCycles`.
-- **`hartInReset` = `busy`** — с первого такта последовательности, а не с sReset. В окне sQuiesce / sDrain
-  отладчик больше не видит «харт не в сбросе». Для Debug Module rocket-chip это даёт: `haveResetBitRegs`
-  взводится сразу (`Debug.scala:1009–1011`), `haltedBitRegs` и `resumeReqRegs` чистятся (`:1317–1326`),
-  halt-on-reset держит debug-прерывание до выхода (`:954–960`); ревью подтвердило корректность. Харт при
-  этом ещё несколько тактов работает — наружу это не выходит: A некогерентных закрыт, store в DCache не идут.
-- **`inReset`** подключён: новый выход тайла `core_in_reset` = «сброс XSCore **установлен**» (регистр
-  `coreReset`, только sReset). Он падает в начале sRelease, а ядро выходит из сброса ещё ~20 тактов (цепочка
-  ResetGen) — «ядро работает» означает только `busy` = 0. Кластеру сигнал нужен, чтобы отличить
-  «опустошение» от «сброс установлен» (сторожевой таймер). Правило для `reset_vector` — в 8.1.
-- **Иголка на запросе.** Запрос не отменяется, поэтому иголка на асинхронном входе запускает полный сброс:
-  входы запроса подаются только с выходов триггеров (8.1).
-- **`busy` без провала.** Переход sRelease → sQuiesce при `req = 1` — напрямую, `busy` и `hartInReset`
-  остаются 1; в v5 между двумя последовательностями подряд `busy` падал на такт.
-- Таймаута в контроллере нет (см. 8.1).
-
-### 2.5. Assert-ы и инварианты
-
-```scala
-assert(busy === (state =/= sIdle))
-assert(isolate === (state === sIso || state === sReset || state === sRelease))
-assert(coreReset === (state === sReset))
-assert(releasing === (state === sRelease))
-assert(!coreReset || RegNext(isolate, false.B), "XSCore reset without an isolation lead")
-assert(!isolate || io.gatesQuiet, "TileLink traffic between XSCore and L2 while XSCore is isolated")
-assert(!(RegNext(isolate, false.B) && !isolate) || RegNext(releasing && !coreReset, false.B))
-```
-
-Формальные свойства (взамен / в дополнение к P1–P20 v5): `coreReset` поднимается, только если `isolate` стоял
-`isoCycles` предыдущих тактов; `isolate` падает только из sRelease при `coreUp`; между sDrain-решением и
-`coreReset` ни одно сообщение не пересекает гейт; `l1.req = 1` во всём sIso.
-
----
-
-## 3. `TLQuiesceGate` и `TLResetIsolation`
-
-Берутся из v5 (`core-reset-v5:src/main/scala/xiangshan/CoreReset.scala`) с тремя изменениями.
-
-1. **Зажим B по `isolate`** (новое). В v5 B при изоляции закрывали только `holdB` / `ackB` — декоды `state`.
-   Теперь первым стоит зажим от регистра:
-
-   ```scala
-   in.b <> out.b; out.c <> in.c; out.e <> in.e
-   when (io.isolate) {                       // RDC qualifier: a register
-     in.c.ready := false.B; out.c.valid := false.B
-     in.e.ready := false.B; out.e.valid := false.B
-     in.b.valid := false.B; out.b.ready := false.B
-   }
-   when (io.holdB) { in.b.valid := false.B; out.b.ready := false.B }
-   when (io.ackB || ackPending) { in.b.valid := false.B; out.b.ready := takeB }
-   // ackPending / ackProbe / ProbeAck NtoN — как в v5
-   ```
-
-   Порядок `when` существен (last connect): `out.b.ready` при `isolate` не зависит от `in.b.ready` ни в одной
-   ветви — либо 0, либо `takeB` (регистры гейта).
-2. **Комментарии**: sweep убрать. `ackB` (FULL): L1D сбрасывается вместе с ядром, строк не отдаёт; NtoN — то,
-   что ответила бы сброшенная L1D; директория L2 до этого ответа устарела (раздел 7.2). `holdB` (KEEP и
-   sDrain / sIso в FULL): Probe ждёт в L2.
-3. **Заголовок файла**: лицензия Mulan PSL v2 (находка (f)), описание последовательности — по разделу 2.
-
-Без изменений: `class TLQuiesceGate(val gateName: String, val early: Boolean)`, `gname` (не `name`),
-`require(!(early && hasBCE))`, блокировка A только на границе сообщения (`io.block && aFirst`), зажим A / D
-по `isolate`, счётчики `reqs`, `grants`, `probes`, `releases`, `quiet`, `takeB = ackB && !holdB && !ackPending`,
-`assert(!(ackB && holdB))`, `assert(!isolate || holdB || ackB)`; `TLResetIsolation` целиком.
-
-Что гейт делает с Probe:
-
-| | sQuiesce | sDrain, sIso | sReset, sRelease | после |
-|---|---|---|---|---|
-| FULL | проходит к DCache | держится в L2 (`holdB`) | гейт принимает и отвечает `ProbeAck NtoN` (`ackB`), по одному | проходит к пустой DCache → NtoN |
-| KEEP | проходит к DCache | держится (`holdB`) | держится (`holdB`) | проходит к DCache с сохранёнными строками |
-
-`ackPending` может пережить конец последовательности (L2 долго не берёт C): B и C ядра закрыты, пока ответ
-не ушёл (`when (io.ackB || ackPending)`), в счётчики `quiet` он не входит — это сообщение гейта, а не ядра.
-
----
-
-## 4. DCache без flush
-
-### 4.1. Что исчезает из v5
-
-- Весь обход: состояния `sSweep`, `sWait`, регистры `set` / `way` / `inflight`, порты `pipe_req` / `pipe_resp`,
-  параметр `sweep` в `FlushUnit.scala`.
-- В `MainPipe.scala` — всё, кроме `busy`: поле `MainPipeReq.flush`, порты `flush_req` / `flush_resp`,
-  `withFlush`, пятый вход арбитра, `flush_need_data`, `s1_flush*`, `flush_update_meta`, `flush_wb`,
-  `s3_flush_can_go`, правки `io.wb`, `access_flag_write`, `opType.release`.
-- В `DCacheWrapper.scala` — `mainPipe.io.flush_req` / `flush_resp`.
-- В `WritebackQueue.scala`, `MissQueue.scala`, `Probe.scala` правки v5 остаются (флаги пустоты).
-
-### 4.2. Что остаётся: `DCacheQuiesceUnit` (опустошение)
-
-```scala
-class L1QuiesceIO extends Bundle {
-  val req    = Output(Bool())   // level: drain L1D and keep it blocked (no store, atomic, CMO, new miss)
-  val freeze = Output(Bool())   // KEEP: XSCore is isolated, no access to the arrays that survive (0 in FULL)
-  val done   = Input(Bool())    // drained; stays high while req is high
-  val idle   = Input(Bool())    // all four emptiness flags, this cycle
-  val alive  = Input(Bool())    // the DCache control logic is out of reset
-}
-
-class DCacheQuiesceUnit(implicit p: Parameters) extends DCacheModule {
+/** Sequencer of the core-only reset (tile clock, tile reset). rstCycles: TileLink 3.2.2 asks for at least 100
+  * cycles of reset with the valid signals low, here for the links inside XSCore. */
+class CoreResetCtrl(rstCycles: Int = 100) extends Module {
+  require(rstCycles >= 100 && rstCycles < 255, "TileLink 3.2.2: at least 100 cycles of reset")
   val io = IO(new Bundle {
-    val quiesce = Flipped(new L1QuiesceIO)
-    val block = Output(Bool())
-    val mq_empty = Input(Bool()); val wbq_empty = Input(Bool())
-    val mp_empty = Input(Bool()); val pq_empty  = Input(Bool())
+    val req         = Input(Bool())   // level, synchronised
+    val missIdle    = Input(Bool())   // core reset domain, see L1ResetIO
+    val idle        = Input(Bool())   // core reset domain, see L1ResetIO
+    val coreInReset = Input(Bool())   // core reset domain: reset of the frontend, the last to leave reset
+    val earlyQuiet  = Input(Bool())   // the gates of the non-coherent agents are quiet
+    val gatesQuiet  = Input(Bool())   // all gates are quiet
+    val busy        = Output(Bool())  // the sequence is running; masks the outputs of XSCore
+    val drain       = Output(Bool())  // sDrain: channels A and B of L1D are closed
+    val isolate     = Output(Bool())  // from one cycle before the core reset until the core runs again
+    val coreReset   = Output(Bool())  // reset of XSCore, a register
   })
-  val sIdle :: sDrain :: sDone :: Nil = Enum(3)
+
+  val sIdle :: sQuiesce :: sDrain :: sIso :: sReset :: sRelease :: Nil = Enum(6)
   val state = RegInit(sIdle)
-  val idle = io.mq_empty && io.wbq_empty && io.mp_empty && io.pq_empty
+  val cnt   = RegInit(0.U(8.W))
+  // qualifiers of the reset domain crossing: registers, a decode of state may glitch
+  val busy      = RegInit(false.B)
+  val isolate   = RegInit(false.B)
+  val coreReset = RegInit(false.B)
+
+  // the core reset is asserted asynchronously: its signals are looked at only while they are synchronous
+  val missIdle = io.missIdle && !isolate
+  val idle     = io.idle && !isolate
+  val coreUp   = !io.coreInReset && !coreReset
+
   switch (state) {
-    is (sIdle)  { when (io.quiesce.req) { state := sDrain } }
-    is (sDrain) { when (!io.quiesce.req) { state := sIdle } .elsewhen (idle) { state := sDone } }
-    is (sDone)  { when (!io.quiesce.req) { state := sIdle } }
+    is (sIdle) {
+      when (io.req) { state := sQuiesce; busy := true.B }
+    }
+    is (sQuiesce) {
+      // B stays open until no request of the core is outstanding on A: L2 may need a Probe of L1D to answer it.
+      // Neither condition depends on Probes, so a stream of snoops cannot hold the sequence here.
+      when (missIdle && io.earlyQuiet) { state := sDrain }
+    }
+    is (sDrain) {
+      // quiet and idle of this very cycle: they include a Probe taken in the last cycle of sQuiesce
+      when (io.gatesQuiet && idle) { state := sIso; isolate := true.B }
+    }
+    is (sIso) {
+      state := sReset; coreReset := true.B; cnt := 0.U
+    }
+    is (sReset) {
+      when (cnt < rstCycles.U) { cnt := cnt + 1.U }
+        .elsewhen (!io.req) { state := sRelease; coreReset := false.B }
+    }
+    is (sRelease) {
+      // still isolated and drained: a new request can go straight back to reset
+      when (io.req) { state := sReset; coreReset := true.B; cnt := 0.U }
+        .elsewhen (coreUp) { state := sIdle; isolate := false.B; busy := false.B }
+    }
   }
-  io.block := state =/= sIdle
-  io.quiesce.done := state === sDone
-  io.quiesce.idle := idle
-  val alive = RegInit(false.B); alive := true.B
-  io.quiesce.alive := alive
-  XSPerfAccumulate("l1_quiesce", state === sIdle && io.quiesce.req)
-  XSPerfAccumulate("l1_quiesce_cycles", state === sDrain)
+
+  io.busy := busy
+  io.drain := state === sDrain
+  io.isolate := isolate
+  io.coreReset := coreReset
+
+  assert(busy === (state =/= sIdle), "CoreResetCtrl: busy out of step with the state")
+  assert(isolate === (state === sIso || state === sReset || state === sRelease),
+    "CoreResetCtrl: isolate out of step with the state")
+  assert(coreReset === (state === sReset), "CoreResetCtrl: coreReset out of step with the state")
+  assert(!coreReset || RegNext(isolate, false.B), "CoreResetCtrl: XSCore reset without an isolation lead")
+  assert(!isolate || io.gatesQuiet, "CoreResetCtrl: TileLink traffic while XSCore is isolated")
+  // the DCache is blocked with busy, so its misses can only drain
+  val missWasIdle = RegNext(busy && missIdle, false.B)
+  assert(!missWasIdle || isolate || missIdle, "CoreResetCtrl: a miss started while the DCache was blocked")
 }
 ```
 
-Одинаков для FULL и KEEP. Флаги — как в v5:
+`busy` служит и `hartInReset`, и `core_reset_busy`, и блокировкой DCache, и маской выходов; `coreReset` —
+это и `core_in_reset`; `isolate` — и freeze (KEEP).
 
-| Флаг | Выражение |
-|---|---|
-| `mq_empty` | `!Cat(entries.map(_.io.busy)).orR && !miss_req_pipe_reg.reg_valid() && cmo_unit.io.req.ready`; `MissEntry.io.busy := req_valid` |
-| `wbq_empty` | `!Cat(entries.map(_.io.block_addr.valid)).orR` |
-| `mp_empty` | `!(s1_valid \|\| s2_valid \|\| s3_valid)` (`MainPipe.io.busy`) |
-| `pq_empty` | `!Cat(entries.map(_.io.block_addr.valid)).orR && !selected_req_valid` |
+Почему assert о `missIdle` точен и допусков не требует. `block` = `busy` действует уже в первом такте `busy`.
+Запрос, принятый MissQueue тактом раньше, в этом первом такте виден как `miss_req_pipe_reg.reg_valid()`
+(`MissQueue.scala:1110–1113`), принятый CMO — как `cmo_unit.io.req.ready` = 0. Значит, `missIdle` = 1 при
+`busy` = 1 — состояние, из которого выйти некуда. `RegNext` захватывает `missIdle` только при `busy`, поэтому такт
+до начала последовательности не проверяется; после `isolate` вход не читается.
 
-После `done` занятой DCache может сделать только Probe (B открыт до sDrain); поэтому контроллеру нужен и
-`idle` текущего такта, и `quiet` гейта (он покрывает ProbeAck в `l1d_to_l2_buffer`).
+### 2.2. Состояния и выходы
 
-В FULL опустошение нужно не ради строк, а ради протокола и одинаковой логики: начатый Acquire должен
-получить Grant и GrantAck, ReleaseData не должна оборваться между beat-ами, ответ не должен прийти в
-сброшенное ядро. Грязные строки при этом не спасаются (раздел 7.2).
+| | sIdle | sQuiesce | sDrain | sIso | sReset | sRelease |
+|---|---|---|---|---|---|---|
+| `busy` = `hartInReset` = `l1.block` = маска выходов = закрытие A некогерентных | 0 | 1 | 1 | 1 | 1 | 1 |
+| `drain`: закрытие A и B L1D, A `icachectrl` | 0 | 0 | 1 | 0 | 0 | 0 |
+| `isolate`: все каналы всех гейтов закрыты; KEEP: `freeze` | 0 | 0 | 0 | 1 | 1 | 1 |
+| `coreReset` = `core_in_reset` = сброс BEU | 0 | 0 | 0 | 0 | 1 | 0 |
+| Probe, FULL | к L1D | к L1D | держится | гейт: NtoN | гейт: NtoN | гейт: NtoN |
+| Probe, KEEP | к L1D | к L1D | держится | держится | держится | держится |
 
-### 4.3. KEEP: что переходит в домен сброса тайла
+- **sQuiesce** (опустошение). A некогерентных закрыт, DCache не берёт store / atomic / CMO / новые промахи и
+  доводит начатые. B открыт. **Инвариант: B закрывается, только когда у ядра нет ни одного незавершённого
+  запроса A** — ни у DCache (`missIdle`), ни у некогерентных агентов (`earlyQuiet`). Get к строке, которую L1D
+  держит в TRUNK / TIP, вытеснение в L2 и Acquire с другим алиасом ждут в CoupledL2 Probe к L1D
+  (`tl2chi/MainPipe.scala:203, 242–247`); закрыть B раньше — взаимная блокировка.
+- **sDrain**. Новой работы у DCache нет, кроме уже принятых Probe. Ждём конца Release и ProbeAck. L2 завершает
+  Release и при удержанном Probe: канал C от занятых MSHR не зависит (`tl2chi/MSHRCtl.scala:163`), у C приоритет
+  (`RequestArb.scala:141, 155–157`), D открыт. Probe к строке под резервированием LR ждёт счётчик LR/SC
+  (`MainPipe.scala:611–639`) — время ограничено.
+- **sIso** — ровно один такт: изоляция включена, сброса ещё нет, ядро живо, но снаружи его не видно.
+  В FULL гейт отвечает NtoN уже здесь: L1D отрезана и через такт безусловно сбрасывается.
+- **sReset** — `rstCycles + 1` тактов или дольше, до снятия запроса.
+- **sRelease** — `coreReset` = 0, цепочка ResetGen ядра синхронно выходит из сброса. `coreUp` смотрит только на
+  frontend: он выходит последним (DCache — ступень `rightResetTree` в MemBlock, `MemBlock.scala:2114–2124`; затем
+  backend, `Backend.scala:893–917`; затем frontend, `Frontend.scala:452`). В первом такте sRelease `coreInReset`
+  ещё 1: `ResetGen` в XSTile держит сброс не меньше трёх тактов.
 
-Решение 16.11.2026: на сбросе тайла — **meta, error, tag** (как в v5 после a43a292); `bankedDataArray`
-остаётся на сбросе ядра. Массив на сбросе тайла — это `<array>.reset := io.keepReset.get` в `DCacheImp`.
-Сигнал `keepReset` строится в XSTile отдельным `ResetGen` от базового сброса тайла (без `coreReset`).
+### 2.3. Времянка
+
+```
+такт            T-1     T       T+1     T+2 ...  X       X+1 ...  U        U+1
+state           sDrain  sDrain  sIso    sReset   sReset  sRelease sRelease sIdle
+gatesQuiet&idle   0       1      -       -        -        -        -       -
+isolate           0       0      1       1        1        1        1       0
+coreReset         0       0      0       1        1        0        0       0
+сброс ядра        0       0      0      асинхр.↑  1      синхр.↓ по цепочке ResetGen
+coreInReset       0       0      0       1        1        1        0       0
+req               -       -      -       -        0        0        0       -
+```
+
+- Фронт T→T+1 ставит `isolate`. Весь такт T+1 зажимы стоят, а ядро ещё меняется только синхронно. Фронт
+  T+1→T+2 ставит `coreReset`; выходы ядра меняются в произвольный момент такта T+2 за стоящими зажимами.
+- Маски боковых сигналов стоят раньше: `busy` поднят не меньше чем за два такта до `isolate`.
+- Запись L1D, начатая в s3 в такте T-1, доходит до массива на фронте T→T+1 (одна регистровая ступень:
+  `AsynchronousMetaArray.scala:117–122`, `BankedDataArray.scala:940–945`). Freeze в такте T ещё 0, до сброса
+  остаётся такт T+1.
+- Снятие: в такте U `coreInReset` = 0, `isolate` и `busy` падают на фронте U→U+1 — через полный такт после
+  выхода последнего домена ядра.
+
+### 2.4. Запрос
+
+- **Уровень; не отменяется.** Один такт `req` в sIdle запускает всю последовательность.
+- **Ни один запрос не теряется.** Запрос в sQuiesce … sReset удовлетворяет идущая последовательность: сброс
+  впереди или длится, и снимается только при `req = 0`. Запрос в sRelease, даже в один такт, возвращает в
+  sReset с новым счётом `rstCycles`.
+- **Сбросы подряд.** Переход sRelease → sReset безопасен: `isolate` = 1 с sIso, через гейты ничего не прошло,
+  массивы KEEP под freeze, `ackPending` гейта — на сбросе тайла и границу переживает. B между сбросами не
+  открывается, для L2 это одно удержание (8.2). `busy` остаётся 1.
+- **`hartInReset` = `busy`** — с первого такта: `haveResetBitRegs` взводится сразу (`Debug.scala:1009–1011`),
+  `haltedBitRegs` и `resumeReqRegs` чистятся (`:1317–1326`), halt-on-reset держит debug-прерывание до выхода
+  (`:954–960`).
+- **`core_in_reset`** = «сброс XSCore установлен» (только sReset). Он падает примерно за 20 тактов до того, как ядро
+  заработает; «ядро работает» означает только `busy` = 0.
+
+---
+
+## 3. Гейт `TLQuiesceGate`
+
+Один класс адаптера на все шесть TileLink-рёбер между XSCore и L2Top: `l1d` (TL-C), `l1i`, `ptw`, `i_mmio`,
+`d_mmio` и `icachectrl` (TL-UL; на нём ядро — менеджер, вход гейта — сторона тайла).
+
+```scala
+class QuiesceGateIO extends Bundle {
+  val block   = Input(Bool())   // close A (at a message boundary) and B
+  val isolate = Input(Bool())   // nothing crosses, no signal of the core side is looked at
+  val quiet   = Output(Bool())  // no transaction outstanding, no message in transfer
+}
+
+/** Adapter on one edge between XSCore and L2Top: pass-through that can close the edge and tells when it is empty.
+  * The TileLink-to-TileLink adapter of TileLink 3.2.3 that lets one side of the link be reset.
+  * early: closed from the first cycle of the sequence (non-coherent agents), otherwise from sDrain.
+  * answerProbes: while isolated, answer Probes with ProbeAck NtoN (L1D is reset with the core and holds
+  *               nothing) instead of leaving them in L2. */
+class TLQuiesceGate(val gateName: String, val early: Boolean, val answerProbes: Boolean = false)
+  (implicit p: Parameters) extends LazyModule {
+  val node = TLAdapterNode()
+  lazy val module = new TLQuiesceGateImp(this)
+}
+
+class TLQuiesceGateImp(outer: TLQuiesceGate) extends LazyModuleImp(outer) {
+  val io = IO(new QuiesceGateIO)
+  private val gname = outer.gateName
+
+  val quiets = (outer.node.in zip outer.node.out).map { case ((in, edgeIn), (out, edgeOut)) =>
+    val hasBCE = edgeOut.manager.anySupportAcquireB && edgeOut.client.anySupportProbe
+    // the coherent L1D must still answer Probes in sQuiesce
+    require(!(outer.early && hasBCE), s"TLQuiesceGate($gname): an early gate must be on a TL-UL edge")
+
+    val (aFirst, _, _)     = edgeIn.firstlast(in.a)
+    val (dFirst, dLast, _) = edgeIn.firstlast(in.d)
+
+    out.a <> in.a
+    in.d <> out.d
+    // block: only between messages, a multi-beat Put is never cut
+    when ((io.block && aFirst) || io.isolate) {
+      out.a.valid := false.B
+      in.a.ready := false.B
+    }
+    when (io.isolate) {
+      in.d.valid := false.B
+      out.d.ready := false.B
+    }
+
+    if (hasBCE) {
+      in.b <> out.b
+      out.c <> in.c
+      out.e <> in.e
+      when (io.isolate) {
+        in.c.ready := false.B
+        out.c.valid := false.B
+        in.e.ready := false.B
+        out.e.valid := false.B
+      }
+      // a Probe offered but not taken may be withdrawn from the core (TileLink 4.1), L2 keeps offering it
+      when (io.block || io.isolate) {
+        in.b.valid := false.B
+        out.b.ready := false.B
+      }
+      // must stay after the clamps above: the answer of the gate itself passes the isolation
+      if (outer.answerProbes) {
+        val ackPending = RegInit(false.B)     // may outlive the sequence if L2 is slow on C
+        val probe      = Reg(new TLBundleB(edgeOut.bundle))
+        when (io.isolate || ackPending) {
+          in.b.valid := false.B
+          out.b.ready := io.isolate && !ackPending
+        }
+        when (io.isolate && !ackPending && out.b.valid) {
+          ackPending := true.B
+          probe := out.b.bits
+        }
+        when (ackPending) {
+          in.c.ready := false.B
+          out.c.valid := true.B
+          out.c.bits := edgeOut.ProbeAck(probe, TLPermissions.NtoN)
+          when (out.c.ready) { ackPending := false.B }
+        }
+      }
+    } else {
+      in.b.valid := false.B
+      in.c.ready := true.B
+      in.e.ready := true.B
+      out.b.ready := true.B
+      out.c.valid := false.B
+      out.e.valid := false.B
+    }
+
+    def counter(inc: Bool, dec: Bool, what: String): UInt = {
+      val c = RegInit(0.U(8.W))
+      c := c + inc.asUInt - dec.asUInt
+      assert(!(dec && !inc && c === 0.U), s"TLQuiesceGate($gname): $what underflow")
+      assert(!(inc && !dec && c.andR), s"TLQuiesceGate($gname): $what overflow")
+      c
+    }
+
+    val dIsReleaseAck = in.d.bits.opcode === ReleaseAck
+    val dIsGrant      = in.d.bits.opcode === Grant || in.d.bits.opcode === GrantData
+    // every request on A gets exactly one response message on D
+    val reqs = counter(in.a.fire && aFirst, in.d.fire && dLast && !dIsReleaseAck, "A->D")
+
+    val quietBCE = if (hasBCE) {
+      val (cFirst, cLast, _) = edgeIn.firstlast(in.c)
+      val cIsProbeAck = in.c.bits.opcode === ProbeAck || in.c.bits.opcode === ProbeAckData
+      val cIsRelease  = in.c.bits.opcode === Release || in.c.bits.opcode === ReleaseData
+      // counted on the core side of the gate: covers the DCache, its ProbeQueue and l1d_to_l2_buffer
+      val grants   = counter(in.d.fire && dFirst && dIsGrant, in.e.fire, "Grant->GrantAck")
+      val probes   = counter(in.b.fire && in.b.bits.opcode === Probe, in.c.fire && cLast && cIsProbeAck, "Probe->ProbeAck")
+      val releases = counter(in.c.fire && cLast && cIsRelease, in.d.fire && dIsReleaseAck, "Release->ReleaseAck")
+      grants === 0.U && probes === 0.U && releases === 0.U && cFirst
+    } else {
+      true.B
+    }
+
+    reqs === 0.U && aFirst && dFirst && quietBCE
+  }
+  io.quiet := quiets.reduce(_ && _)
+}
+```
+
+- `gname`, а не `name`: `name` занято в `Module`.
+- **Порядок `when` существен** (last connect): блок `answerProbes` — последний. При `isolate` `out.b.ready`
+  не зависит от ядра: 0 либо функция `isolate` и `ackPending`.
+- **ProbeAck гейта** в счётчики `quiet` не входит: счётчики стоят на стороне ядра (`in.*`), это сообщение
+  гейта. Пока он не ушёл, B и C ядра закрыты, даже после конца последовательности.
+- **Подключение `block`**: `early` — `busy`, остальные — `drain`. Для `icachectrl` `block = busy` был бы
+  взаимной блокировкой: начатый MMIO-запрос ядра к регистрам ICache не дошёл бы до ядра, и `d_mmio` не стал бы
+  тихим. К sDrain гейты MMIO уже тихие, на ребре `icachectrl` ничего нет.
+- Закрытие A у L1D в sDrain избыточно (`missIdle` уже 1, DCache заблокирована) — защита, код общий.
+
+---
+
+## 4. DCache
+
+### 4.1. Интерфейс `L1ResetIO`
+
+```scala
+/** CoreResetCtrl (tile reset domain) <-> DCache (core reset domain). */
+class L1ResetIO(keepL1: Boolean) extends Bundle {
+  val block    = Output(Bool())   // accept no store, atomic, CMO or new miss
+  val missIdle = Input(Bool())    // no miss or CMO pending or outstanding; under block it can only rise
+  val idle     = Input(Bool())    // missIdle, and MainPipe and WritebackQueue are empty
+  // CoreResetKeepL1: for the arrays that survive the reset
+  val keep = Option.when(keepL1)(new Bundle {
+    val freeze = Output(Bool())        // XSCore is isolated: no access to the arrays
+    val reset  = Output(AsyncReset())  // the tile reset, without the core-only reset
+  })
+}
+```
+
+Один `Option`-порт `l1_reset` идёт XSTile → XSCore → MemBlock → DCache (`Flipped`).
+
+| Флаг | Выражение | Зачем, если есть счётчики гейта |
+|---|---|---|
+| `missIdle` | `!Cat(entries.map(_.io.req_addr.valid)).orR && !miss_req_pipe_reg.reg_valid() && cmo_unit.io.req.ready` | гейт не видит Acquire, который ещё не отправлен |
+| WritebackQueue пуста | `!Cat(entries.map(_.io.block_addr.valid)).orR` | Release, не дошедший до гейта |
+| MainPipe пуст | `!(s1_valid \|\| s2_valid \|\| s3_valid)` | refill или store в s3: будущий Release, запись массивов |
+
+Флаг ProbeQueue не нужен: Probe за гейтом держит счётчик `probes` ненулевым, пока его ProbeAck не прошёл гейт
+обратно. `MissEntry.io.req_addr.valid` — это `req_valid` (`MissQueue.scala:909`), отдельный порт не нужен. Для
+MainPipe нужен свой порт `busy`: `status.s2 / s3.valid` содержат `&& !req.replace`
+(`MainPipe.scala:1027, 1030`), а `replace` задан не на всех путях.
+
+Опустошение нужно и в FULL: начатый Acquire обязан получить Grant и GrantAck, ReleaseData не должна
+оборваться между beat-ами. Грязные строки оно не спасает (7.2).
+
+### 4.2. Блокировка
+
+Пока `block` = 1, DCache не принимает store, atomic, CMO и новые промахи (load / store / AMO / предвыборка
+получают отказ и повторяют); попадания load и Probe обслуживаются. Запрос WFI маскируется: он держит
+неотправленные Acquire (`MissQueue.scala:352, 831, 1230`), и `missIdle` не наступил бы. AMO, чей промах не
+принят, повторяется (`MainPipe.scala:497, 897`). Блокировка действует и в sReset (безразлична), и в
+sRelease: инструкций ещё нет, frontend выходит последним; снимается одним фронтом с `isolate`.
+
+### 4.3. KEEP: что в домене сброса тайла
+
+На сбросе тайла — **meta, error, tag**: `<array>.reset := keep.reset` в `DCacheImp`. `bankedDataArray` — на
+сбросе ядра. `keep.reset` строит XSTile отдельным `ResetGen` от базового сброса тайла (без `coreReset`).
 
 | Состояние DCache | Реализация | KEEP | Почему |
 |---|---|---|---|
 | `metaArray` (`L1CohMetaArray`) | триггеры `RegInit`, 2 бита на путь (`AsynchronousMetaArray.scala:67–71`) | **сброс тайла**; freeze записи и `read.valid` | состояние когерентности — это и есть «L1D держит строку» |
 | `errorArray` (`L1ErrorMetaArray`) | триггеры `RegInit` (`AsynchronousMetaArray.scala:204–208`) | **сброс тайла**; freeze записи и `read.valid` | флаги denied / corrupt принадлежат сохранённым строкам |
-| `tagArray` (`DuplicatedTagArray`) | SRAM `shouldReset = false`; `TagSRAMBank.rst_cnt` — `RegInit`, после сброса пишет нули во все наборы (`TagArray.scala:66–75`) | **сброс тайла**; freeze записи и чтения | иначе сброс ядра стирает теги при сохранённой meta (критическая находка ревью v5, a43a292) |
-| `bankedDataArray` (`BankedDataArray`; с WPU — `SramedDataArray`) | SRAM `shouldReset = false`; ступень записи `wen_reg` (`BankedDataArray.scala:940–945`) | сброс ядра (как upstream); freeze записи и чтения | SRAM сброса не имеет и данные хранит сама. Перенос модуля на сброс тайла не нужен и создал бы пересечения `rst_core` → `rst_tile` без квалификатора (регистры адресов чтения и конфликтов банков, MBIST — находка 3 ревью). Защиту содержимого даёт зажим разрешений на границе модуля |
+| `tagArray` (`DuplicatedTagArray`) | SRAM `shouldReset = false`; `TagSRAMBank.rst_cnt` — `RegInit`, после сброса пишет нули во все наборы (`TagArray.scala:66–75`) | **сброс тайла**; freeze записи и чтения | иначе сброс ядра стирает теги при сохранённой meta |
+| `bankedDataArray` (`BankedDataArray`; с WPU — `SramedDataArray`) | SRAM `shouldReset = false`; ступень записи `wen_reg` (`BankedDataArray.scala:940–945`) | сброс ядра (как upstream); freeze записи и чтения | SRAM сброса не имеет и данные хранит сама. Перенос модуля на сброс тайла не нужен и создал бы пересечения `rst_core` → `rst_tile` без квалификатора (регистры адресов чтения и конфликтов банков, MBIST). Защиту содержимого даёт зажим разрешений на границе модуля |
 | `prefetchArray`, `accessArray` | триггеры | сброс ядра | подсказки предвыборки; после сброса «не предвыбрано / не использовано», на корректность не влияют |
 | `replacer` (`DCacheWrapper.scala:1675`) | регистры политики | сброс ядра | выбор жертвы; вытеснение действительной строки идёт через Release независимо от истории |
 | WPU (`dwpuParam.enWPU`, по умолчанию `false`, `Parameters.scala:261`) | предсказатель пути | сброс ядра | предсказание проверяется тегом |
@@ -316,29 +395,7 @@ class DCacheQuiesceUnit(implicit p: Parameters) extends DCacheModule {
 | `bloomFilter`, `counterFilter`, мониторы предвыборки, `CtrlUnit` | регистры | сброс ядра | статистика и регистры инъекции ошибок |
 | sbuffer | регистры | сброс ядра | закоммиченные, но не записанные в DCache store теряются, как при любом сбросе; L2 их не видела |
 
-Freeze (`io.quiesce.freeze`, KEEP, регистр `isolate` домена тайла) — всё в `DCacheImp` и только при
-`io.keepReset.isDefined`:
-
-```scala
-io.keepReset.foreach { r =>
-  metaArray.reset := r; errorArray.reset := r; tagArray.reset := r
-  when (io.quiesce.get.freeze) {
-    metaArray.io.write.foreach(_.valid := false.B)
-    metaArray.io.read.foreach(_.valid := false.B)
-    errorArray.io.write.foreach(_.valid := false.B)
-    errorArray.io.read.foreach(_.valid := false.B)
-    tagArray.io.write.valid := false.B
-    tagArray.io.read.foreach(_.valid := false.B)
-    bankedDataArray.io.write.valid := false.B
-    bankedDataArray.io.write_dup.foreach(_.valid := false.B)
-    bankedDataArray.io.read.foreach(_.valid := false.B)
-    bankedDataArray.io.readline.valid := false.B
-  }
-}
-```
-
-Блок ставится **после** всех `<>`-соединений этих портов — после цикла `DCacheWrapper.scala:1332–1340`
-(последнее соединение `bankedDataArray.io.read(i)`), иначе его перекроют.
+Freeze (`keep.freeze` = `isolate`) зажимает разрешения на границе модулей массивов; код — 5.8.
 
 Что даёт каждый зажим:
 
@@ -354,7 +411,7 @@ io.keepReset.foreach { r =>
   произвольный момент такта; для SRAM, содержимое которой обязано пережить сброс, это нарушение setup / hold
   на CE и адресе (типовые модели компилируемой SRAM при этом портят содержимое; допущение о библиотеке
   памяти, в RTL-симуляции эффекта нет). Зажим `read.valid` / `readline.valid` на границе модуля держит
-  CE = 0 за `isoCycles` тактов до сброса.
+  CE = 0 за такт до сброса.
 - **`read.valid` meta / error.** Регистры ответа — без сброса, внутри модулей `rst_tile`
   (`RegEnable(…, read.valid)`, `AsynchronousMetaArray.scala:97–101`); при зажатом `read.valid` они не
   захватывают индекс из логики ядра, и в модули на сбросе тайла не остаётся путей без квалификатора.
@@ -364,327 +421,538 @@ io.keepReset.foreach { r =>
 `io.write.valid` / `io.write_dup(i).valid` (`:391–397, 602–608`); зажимы на границе действуют так же, отдельной
 логики не нужно.
 
-Ограничение `isoCycles ≤ 2` для KEEP (находка 5 ревью). В sIso чтение SRAM зажато, а LoadPipe ещё работают:
-запрос s0 остаётся без ответа, s1 сравнивает теги по выходу SRAM, который модель не обязана держать
-(`holdRead = false`). При `isoCycles` = 1 и 2 такой s1 либо уже в сбросе, либо его assert
-(`LoadPipe.scala:277`, `RegNext`) оценивается в сбросе; при `isoCycles ≥ 3` он сработал бы в живом ядре.
-Наружу результаты таких load не выходят в любом случае (A закрыт, выходы ядра изолированы).
+Длина sIso (один такт) в KEEP существенна: чтение SRAM зажато, а LoadPipe ещё работают; s1 сравнивает теги по
+выходу SRAM, который модель не обязана держать. Через такт этот s1 уже в сбросе, и его assert
+(`LoadPipe.scala:277`) не срабатывает. Наружу результаты таких load не выходят: A закрыт, выходы замаскированы.
 
-Assert-ы в `DCacheImp` (из v5, условие — наличие блока):
+### 4.4. FULL: первые такты после сброса
 
-```scala
-assert(!(io.quiesce.get.freeze && (tag_write_arb.io.out.valid || dataWriteArb.io.out.valid)),
-  "DCache: L1D array write while XSCore is isolated")
-assert(!(io.quiesce.get.done && wb.io.req.fire && wb.io.req.bits.voluntary),
-  "DCache: Release started after the drain reported done")
-```
+`TagSRAMBank` после сброса до 256 тактов пишет нули во все наборы (`TagArray.scala:66–92`), `tag_read.ready` = 0,
+и MainPipe не берёт запросы (`MainPipe.scala:272`). Первый Probe или refill просто ждёт. Это поведение upstream
+после любого сброса.
 
 ---
 
 ## 5. Изменения по файлам (относительно 7b16188)
 
-16 файлов, как в v5; `FlushUnit.scala` заменён на `QuiesceUnit.scala`, `MainPipe.scala` сокращается до порта
-`busy`. Подмодули (CoupledL2, utility, rocket-chip) не меняются.
+В патче 14 файлов: 5.1–5.14. Три файла в патч не входят:
 
-### 5.0. `EnableCoreReset = false` — структурная идентичность upstream (находка (d))
+- `xiangshan/cache/dcache/mainpipe/Probe.scala` — `git diff 7b16188` пуст;
+- `xiangshan/cache/dcache/FakeDCache.scala` — `git diff 7b16188` пуст (новый порт `DCacheIO` закрывает
+  имеющееся там `io := DontCare`);
+- `xiangshan/cache/dcache/mainpipe/QuiesceUnit.scala` — удалить.
 
-Решение: при `EnableCoreReset = false` Chisel порождает то же RTL, что 7b16188. Всё новое — под
-`Option.when(EnableCoreReset)` / `if (EnableCoreReset)`; постоянно существующих портов, модулей и входов
-арбитров нет. Правила:
+Пути ниже — от `src/main/scala/`. «После стр. N» — номер строки в 7b16188 и её текст. Строки upstream не
+меняются, если не сказано иное.
 
-- новые порты — `Option.when(...)(...)`, обращения через `.foreach` / `.map`;
-- новые модули — `Option.when(...)(Module(...))`;
-- изменённые соединения — `opt.foreach { x => when (x) { ... } }` поверх исходного соединения, исходная
-  строка не трогается;
-- в diplomacy — без `TLTempNode()` (решение 16.11.2026): `if (EnableCoreReset) a := gate := b else a := b`,
-  где ветвь `else` — исходная строка upstream дословно; так же для `TLResetIsolation` и мостов предвыборки;
-- в `HasDCacheParameters` (`DCacheWrapper.scala:90`) добавить
-  `def coreResetEnabled = p(SoCParamsKey).EnableCoreReset` и
-  `def coreResetKeepL1 = coreResetEnabled && p(SoCParamsKey).CoreResetKeepL1` — ими пользуются все модули и
-  bundle DCache (импорт `SoCParamsKey` в файлах `mainpipe/` не нужен). Имена намеренно не совпадают с
-  `val EnableCoreReset` / `CoreResetKeepL1` из `HasSoCParameter`: `HasDCacheParameters` подмешан во многие
-  классы вне DCache (PTW, LSQ, триггеры CSR), совпадение имён `val` и `def` в двух trait дало бы конфликт.
+### 5.0. Правила идентичности при `EnableCoreReset = false`
 
-Проверка идентичности — сравнение полного XSNoCTop с эталоном 7b16188 (раздел 9).
+Chisel обязан порождать то же RTL, что 7b16188 (проверки I1 / I2, раздел 9):
+
+- новые порты и модули — только `Option.when(...)` / `if (EnableCoreReset)`, обращения через `.foreach`;
+- изменённые соединения — исходная строка остаётся, поверх неё условное переопределение (last connect);
+- в diplomacy — помощник `gated` (5.10): без `EnableCoreReset` он возвращает свой аргумент, и связывание то же.
 
 ### 5.1. `system/SoC.scala`
 
-После `EnablePowerDown: Boolean = false` (стр. 144) — запятая и два параметра с комментарием (по-английски):
+Стр. 144 `EnablePowerDown: Boolean = false` — добавить запятую и после неё:
 
 ```scala
   // Reset of XSCore (core + L1) alone, L2 and the CHI port keep running (see xiangshan/CoreReset.scala)
   EnableCoreReset: Boolean = false,
-  // false: L1D is reset with the core and is empty afterwards (dirty lines are lost); a Probe offered while
-  //        the core is in reset is answered by the gate in front of L1D (ProbeAck NtoN)
-  // true : L1D keeps its lines: meta, error flags and tags are in the tile reset domain; they and the data
-  //        SRAMs are not accessed while the core is isolated; a Probe offered meanwhile waits in L2
+  // false: L1D is reset with the core. Dirty lines are lost, and in rare cases so is a write of another hart
+  //        to a line this core was overwriting (core-reset/DESIGN.md 7.2). Probes are answered NtoN meanwhile
+  // true : L1D keeps its lines, Probes wait in L2 while the core is in reset
   CoreResetKeepL1: Boolean = false
 ```
 
-В `HasSoCParameter` после `EnablePowerDown` (стр. 218): `val EnableCoreReset = soc.EnableCoreReset`,
-`val CoreResetKeepL1 = soc.CoreResetKeepL1`.
+В `HasSoCParameter` после стр. 218 `val EnablePowerDown = soc.EnablePowerDown`:
+
+```scala
+  val EnableCoreReset = soc.EnableCoreReset
+  val CoreResetKeepL1 = soc.CoreResetKeepL1
+```
+
+После стр. 223 (`require(... "KeyIDBits > 0 must set with HasBitmapCheck")`):
+
+```scala
+  require(EnableCoreReset || !CoreResetKeepL1, "CoreResetKeepL1 has no effect without EnableCoreReset")
+```
+
+Не в конструкторе `SoCParameters`: YAML применяет параметры по одному, проверялось бы промежуточное состояние.
 
 ### 5.2. `top/YamlParser.scala`
 
-`YamlConfig`: после `EnablePowerDown: Option[Boolean],` (стр. 62) — `EnableCoreReset: Option[Boolean],`
-`CoreResetKeepL1: Option[Boolean],`. После блока `EnablePowerDown` (стр. 217–221) — два блока `alter` по тому же
-образцу (`copy(EnableCoreReset = enable)`, `copy(CoreResetKeepL1 = keep)`). Как в v5.
-
-### 5.3. `xiangshan/cache/dcache/mainpipe/QuiesceUnit.scala` (новый)
-
-Заголовок Mulan PSL v2; `package xiangshan.cache`; `L1QuiesceIO` и `DCacheQuiesceUnit` — код раздела 4.2.
-Заголовочный комментарий: зачем опустошение (управляющая логика DCache сбрасывается, в точке сброса должна
-быть пуста), четыре флага, три состояния, отличие FULL / KEEP (только в `DCacheImp`). Слова flush / sweep не
-использовать.
-
-### 5.4. `mainpipe/MainPipe.scala`
-
-Только (после `atomic_resp`, стр. 138, и рядом с `io.meta_write.valid`, стр. 906):
+После стр. 62 `EnablePowerDown: Option[Boolean],`:
 
 ```scala
-    // a request (of any kind) is in s1, s2 or s3 (DCacheQuiesceUnit)
+  EnableCoreReset: Option[Boolean],
+  CoreResetKeepL1: Option[Boolean],
+```
+
+После стр. 221 (конец блока `yamlConfig.EnablePowerDown.foreach`):
+
+```scala
+    yamlConfig.EnableCoreReset.foreach { enable =>
+      newConfig = newConfig.alter((site, here, up) => {
+        case SoCParamsKey => up(SoCParamsKey).copy(EnableCoreReset = enable)
+      })
+    }
+    yamlConfig.CoreResetKeepL1.foreach { keep =>
+      newConfig = newConfig.alter((site, here, up) => {
+        case SoCParamsKey => up(SoCParamsKey).copy(CoreResetKeepL1 = keep)
+      })
+    }
+```
+
+### 5.3. `xiangshan/CoreReset.scala` (новый)
+
+По порядку: лицензия Mulan PSL v2 (как в соседних файлах); заголовочный комментарий; `package xiangshan`; импорты;
+`L1ResetIO` (4.1); `QuiesceGateIO`, `TLQuiesceGate`, `TLQuiesceGateImp` (3); `CoreResetCtrl` (2.1).
+
+```scala
+import org.chipsalliance.cde.config.Parameters
+import chisel3._
+import chisel3.util._
+import freechips.rocketchip.diplomacy.{LazyModule, LazyModuleImp}
+import freechips.rocketchip.tilelink._
+import freechips.rocketchip.tilelink.TLMessages._
+```
+
+```scala
+/***************************************************************************************
+* Reset of XSCore (core + L1) alone, while L2 and the CHI port of the tile keep running.
+* For the Debug Module resets (ndmreset, hartreset) and a reset controller of the cluster.
+*
+* A reset in the middle of a TileLink transaction would break L2, so the boundary is drained first, nothing
+* crosses it while the core is in reset, and every signal that leaves the core reset domain is masked before
+* the reset is asserted. The lines of L1D are not walked or written back.
+*   FULL (default)          : L1D is reset with the core and is empty afterwards. Dirty lines are lost and L2's
+*                             directory is stale; the gate of L1D answers Probes with NtoN meanwhile.
+*   KEEP (CoreResetKeepL1)  : L1D keeps its lines: meta, error flags and tags are on the tile reset, no array is
+*                             accessed while the core is isolated (freeze); Probes wait in L2 meanwhile.
+*
+* Sequence (CoreResetCtrl), started by a level request that is never cancelled and never lost:
+*   sQuiesce  the non-coherent agents are closed, the DCache takes no new miss; wait for the outstanding ones
+*   sDrain    channels A and B of L1D are closed; wait until every gate and the DCache are empty
+*   sIso      one cycle: everything is isolated, the core is not yet in reset
+*   sReset    XSCore is in reset, at least rstCycles and as long as the request is high
+*   sRelease  XSCore leaves reset; ends when the frontend, the last of the chain, is out of reset
+*
+* Reset domain crossing: the core reset is asserted asynchronously. Every path from the core reset domain into
+* the tile reset domain goes through a clamp driven by a register of the tile reset domain (busy, isolate) that
+* is set at least one full cycle before the core reset. Do not add an unmasked output to XSCore.
+***************************************************************************************/
+```
+
+### 5.4. `xiangshan/cache/dcache/mainpipe/MainPipe.scala`
+
+После стр. 138 `val atomic_resp = ValidIO(new MainPipeResp)`:
+
+```scala
+    // a request is in s1, s2 or s3 (core-only reset)
     val busy = Option.when(coreResetEnabled)(Output(Bool()))
-  ...
+```
+
+Перед стр. 906 `io.meta_write.valid := s3_fire && update_meta`:
+
+```scala
   io.busy.foreach(_ := s1_valid || s2_valid || s3_valid)
 ```
 
-### 5.5. `mainpipe/MissQueue.scala`
+### 5.5. `xiangshan/cache/dcache/mainpipe/MissQueue.scala`
 
-- `MissEntry.io` (после `wfi`, стр. 469): `val busy = Option.when(coreResetEnabled)(Output(Bool()))`;
-  рядом со стр. 656: `io.busy.foreach(_ := req_valid)`.
-- `MissQueue.io` (после `wfi`, стр. 1053): `val empty = Option.when(coreResetEnabled)(Output(Bool()))`;
-  после стр. 1239:
-  `io.empty.foreach(_ := !Cat(entries.map(_.io.busy.get)).orR && !miss_req_pipe_reg.reg_valid() && cmo_unit.io.req.ready)`.
-
-### 5.6. `mainpipe/WritebackQueue.scala`
-
-`WritebackQueue.io`: `val empty = Option.when(coreResetEnabled)(Output(Bool()))`; перед `TLArbiter.robin` (стр. 388):
-`io.empty.foreach(_ := !Cat(entries.map(_.io.block_addr.valid)).orR)`.
-
-### 5.7. `mainpipe/Probe.scala`
-
-`ProbeQueue.io` (после `update_resv_set`, стр. 134): `val empty = Option.when(coreResetEnabled)(Output(Bool()))`;
-после стр. 207: `io.empty.foreach(_ := !Cat(entries.map(_.io.block_addr.valid)).orR && !selected_req_valid)`.
-
-### 5.8. `cache/dcache/DCacheWrapper.scala`
-
-1. `HasDCacheParameters`: два `def` из 5.0 (`coreResetEnabled`, `coreResetKeepL1`).
-2. `DCacheIO` (после `wfi`, стр. 854):
-   ```scala
-   val quiesce   = Option.when(coreResetEnabled)(Flipped(new L1QuiesceIO))
-   val keepReset = Option.when(coreResetKeepL1)(Input(AsyncReset()))
-   ```
-3. `DCacheImp` (после `wb`, стр. 1049):
-   ```scala
-   val quiesceUnit  = Option.when(coreResetEnabled)(Module(new DCacheQuiesceUnit))
-   val quiesceBlock = quiesceUnit.map(_.io.block)
-   quiesceUnit.foreach { u =>
-     u.io.quiesce <> io.quiesce.get
-     u.io.mq_empty  := missQueue.io.empty.get
-     u.io.wbq_empty := wb.io.empty.get
-     u.io.mp_empty  := !mainPipe.io.busy.get
-     u.io.pq_empty  := probeQueue.io.empty.get
-   }
-   ```
-4. WFI (стр. 1063, строка `io.wfi <> missQueue.io.wfi` остаётся), после неё:
-   `quiesceBlock.foreach { b => when (b) { missQueue.io.wfi.wfiReq := false.B } }` — запрос WFI держит
-   неотправленные Acquire в MissQueue (`MissQueue.scala:352`, `:831`, `:1248`), опустошение иначе не кончится.
-5. Блокировки — каждая сразу после исходного соединения, в виде `quiesceBlock.foreach { b => when (b) { ... } }`:
-   - после стр. 1534 (`missQueue.io.req`, `queryMQ`, `cmo_req`):
-     `missQueue.io.req.valid := false.B; missReqArb.io.out.ready := false.B;`
-     `missReadyGen.io.queryMQ.foreach(_.ready := false.B); missQueue.io.cmo_req.valid := false.B; io.cmoOpReq.ready := false.B`;
-   - после стр. 1586: `mainPipe.io.store_req.valid := false.B; io.lsu.store.req.ready := false.B`;
-   - после стр. 1592: `mainPipe.io.atomic_req.valid := false.B; io.lsu.atomics.req.ready := false.B`.
-   Load-ы по попаданию не блокируются; Probe обслуживаются.
-6. KEEP: блок `io.keepReset.foreach { ... }` раздела 4.3 — после стр. 1340 (после цикла 1332–1340, то есть
-   после всех соединений массивов).
-7. Assert-ы раздела 4.3: первый — внутри `io.keepReset.foreach`, второй — внутри `io.quiesce.foreach`
-   (после `wb.io.req <> mainPipe.io.wb`, стр. 1612).
-
-### 5.9. `cache/dcache/FakeDCache.scala`
-
-После `io := DontCare`:
+`MissEntry` не меняется. `MissQueue.io`, после стр. 1053 `val wfi = Flipped(new WfiReqBundle)` (не после
+одинаковых строк 305 и 469):
 
 ```scala
-  io.quiesce.foreach { q =>          // no cache, nothing to drain
-    q.done := q.req
-    q.idle := true.B
-    val alive = RegInit(false.B); alive := true.B
-    q.alive := alive
-  }
+    // no miss and no CMO pending or outstanding (core-only reset)
+    val empty = Option.when(coreResetEnabled)(Output(Bool()))
 ```
 
-### 5.10. `mem/MemBlock.scala`
-
-`MemBlockInlinedImp.io` (после `wfi`, стр. 371):
+После стр. 1239 `io.wfi.wfiSafe := (Seq(cmo_unit...`:
 
 ```scala
-    val l1_quiesce    = Option.when(p(SoCParamsKey).EnableCoreReset)(Flipped(new L1QuiesceIO))
-    val l1_keep_reset = Option.when(p(SoCParamsKey).EnableCoreReset && p(SoCParamsKey).CoreResetKeepL1)(Input(AsyncReset()))
+  io.empty.foreach(_ := !Cat(entries.map(_.io.req_addr.valid)).orR && !miss_req_pipe_reg.reg_valid() && cmo_unit.io.req.ready)
 ```
 
-После стр. 635: `dcache.io.quiesce.foreach(_ <> io.l1_quiesce.get)`,
-`dcache.io.keepReset.foreach(_ := io.l1_keep_reset.get)`. `MemBlockImp.io` — `cloneType` внутреннего, сам
-подхватит. Дерево сброса (стр. 2100–2127) не меняется: `dcache` остаётся в `rightResetTree`, а три массива
-(meta, error, tag) получают `keepReset` уже внутри `DCacheImp`.
+### 5.6. `xiangshan/cache/dcache/mainpipe/WritebackQueue.scala`
 
-### 5.11. `xiangshan/XSCore.scala`
-
-`import xiangshan.cache.L1QuiesceIO`. В `XSCoreImp.io` (после `dft_reset`, стр. 119) — те же два `Option`-порта
-`l1_quiesce`, `l1_keep_reset`; после стр. 210: `memBlock.io.l1_quiesce.foreach(_ <> io.l1_quiesce.get)`,
-`memBlock.io.l1_keep_reset.foreach(_ := io.l1_keep_reset.get)`.
-
-### 5.12. `xiangshan/CoreReset.scala` (новый)
-
-Заголовок Mulan PSL v2. Содержимое: `QuiesceGateIO`, `TLQuiesceGate` / `Imp`, `TLResetIsolation` / `Imp` — из v5 с
-правками раздела 3; `CoreResetCtrlIO` (поля v5: `req, busy, inReset, hartInReset, l1, coreInReset, earlyBlock,
-gateBlock, holdProbe, ackProbe, isolate, earlyQuiet, gatesQuiet, coreReset`) и `CoreResetCtrl` — код разделов
-2.1, 2.2, 2.5. Заголовочный комментарий переписать: два режима (FULL по умолчанию), шесть состояний,
-опережение изоляции, правила RDC (раздел 6.3).
-
-### 5.13. `xiangshan/XSTile.scala`
-
-Основа — v5 (`git show core-reset-v5:src/main/scala/xiangshan/XSTile.scala`); ниже — полный перечень с
-отличиями v6 (помечены **v6**).
-
-Diplomacy (`XSTile`). `TLTempNode()` из v5 не используется: каждое соединение — `if / else`, ветвь `else` —
-строка upstream без изменений.
+`WritebackQueue.io`, после стр. 324 `val block_miss_req = ...`:
 
 ```scala
-val coreGates = scala.collection.mutable.ListBuffer[TLQuiesceGate]()
-private def coreGate(name: String, early: Boolean) = {      // called only with EnableCoreReset
-  val g = LazyModule(new TLQuiesceGate(name, early)); coreGates += g; g.node
-}
-val coreIsolations = scala.collection.mutable.ListBuffer[TLResetIsolation]()
-private def coreIsolation() = { val i = LazyModule(new TLResetIsolation); coreIsolations += i; i.node }
-
-coreParams.dcacheParametersOpt.map { _ =>
-  if (EnableCoreReset) {
-    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := coreGate("l1d", early = false) := memBlock.dcache_port :=
-      memBlock.l1d_to_l2_buffer.node := memBlock.dcache.clientNode
-  } else {
-    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := memBlock.dcache_port :=
-      memBlock.l1d_to_l2_buffer.node := memBlock.dcache.clientNode
-  }
-}
+    // no Release and no ProbeAck in progress (core-only reset)
+    val empty = Option.when(coreResetEnabled)(Output(Bool()))
 ```
 
-- Так же, по одному `if / else`: `l1i` (`early = true`, стр. 70 — гейт между `l1i_logger` и `icache_node`); `ptw`
-  (`early = true`, стр. 72 — между `l2top.inner.ptw_to_l2_buffer.node` и `memBlock.ptw_to_l2_buffer.node`);
-  `i_mmio` (`early = true`, стр. 95 — между `i_mmio_buffer.node` и `instr_uncache_node`); `d_mmio`
-  (`early = true`, стр. 99); `coreIsolation()` на `icachectrl` (стр. 97, внутри `if (soc.EnableICacheCtrl)`).
-- Мосты предвыборки L1 → L2 и L1 → L3: при `EnableCoreReset` разрезаны на `BundleBridgeSink` +
-  `BundleBridgeSource` (`l2_pf_iso`, `l3_pf_iso`), как в v5; без него — исходные строки (стр. 47, 76–83).
-
-`XSTileImp.io` — новые порты (`Option.when(EnableCoreReset)`):
-
-| Порт | Напр. | Смысл |
-|---|---|---|
-| `debug_reset` | in | уровень, асинхронный, с выхода триггера: `ndmreset` Debug Module |
-| `hart_reset` | in | **v6**: уровень, асинхронный: `hartreset` этого харта (в v5 складывался с `debug_reset` до синхронизатора) |
-| `core_reset_req` | in | уровень, асинхронный: контроллер сброса кластера |
-| `core_reset_busy` | out | домен такта тайла: последовательность идёт (регистр `busy`) |
-| `core_in_reset` | out | **v6**: домен такта тайла: сброс XSCore **установлен** (регистр `coreReset`, только sReset); не «ядро в сбросе» — см. 2.4 |
-
-Контроллер (`XSTileImp`):
+Перед стр. 388 `TLArbiter.robin(...)`:
 
 ```scala
-val coreResetCtrl = Option.when(EnableCoreReset)(Module(new CoreResetCtrl(CoreResetKeepL1)))
-coreResetCtrl.foreach { ctl =>
-  // every asynchronous source has its own synchroniser; they are combined after it  (v6, finding (c))
-  val reqs = Seq(io.debug_reset.get, io.hart_reset.get, io.core_reset_req.get)
-    .map(AsyncResetSynchronizerShiftReg(_, 3, 0))
-  ctl.io.req := reqs.reduce(_ || _)
-  io.core_reset_busy.get := ctl.io.busy
-  io.core_in_reset.get := ctl.io.inReset
-  core.module.io.l1_quiesce.get <> ctl.io.l1
-  coreGates.foreach { g =>
-    g.module.io.block   := (if (g.early) ctl.io.earlyBlock else ctl.io.gateBlock)
-    g.module.io.holdB   := ctl.io.holdProbe
-    g.module.io.ackB    := ctl.io.ackProbe
-    g.module.io.isolate := ctl.io.isolate
-  }
-  coreIsolations.foreach(_.module.io.isolate := ctl.io.isolate)
-  ctl.io.earlyQuiet := coreGates.filter(_.early).map(_.module.io.quiet).foldLeft(true.B)(_ && _)
-  ctl.io.gatesQuiet := (coreGates.map(_.module.io.quiet) ++ coreIsolations.map(_.module.io.quiet)).foldLeft(true.B)(_ && _)
-  ctl.io.coreInReset := core.module.io.resetInFrontend
-}
+  io.empty.foreach(_ := !Cat(entries.map(_.io.block_addr.valid)).orR)
 ```
 
-Без `EnableCoreReset` портов `l1_quiesce` нет — ветка `case None` из v5 с константами не нужна (**v6**).
+### 5.7. `xiangshan/cache/dcache/DCacheWrapper.scala`: параметр и порт
 
-Сброс ядра (вместо стр. 231–233):
+`HasDCacheParameters`, после стр. 94 `def blockProbeAfterGrantCycles = 8 ...` (`SoCParamsKey` в файле уже
+импортирован):
 
 ```scala
-coreResetCtrl match {
-  case Some(ctl) =>
-    val coreBaseReset = if (debugOpts.ResetGen && enableL2) l2top.module.reset_core.asBool else reset.asBool
-    core.module.reset := withClockAndReset(clock, (coreBaseReset || ctl.io.coreReset).asAsyncReset) { ResetGen(io.dft_reset) }
-    core.module.io.l1_keep_reset.foreach { _ :=
-      withClockAndReset(clock, coreBaseReset.asAsyncReset) { ResetGen(io.dft_reset) }.asAsyncReset }
-  case None =>
-    if (debugOpts.ResetGen && enableL2) { core.module.reset := l2top.module.reset_core }   // upstream, unchanged
-}
+  // not named EnableCoreReset: this trait is mixed into classes that also have HasSoCParameter
+  def coreResetEnabled = p(SoCParamsKey).EnableCoreReset
 ```
 
-Изоляция боковых сигналов: `iso`, `isoReset(x, r)`, `isoHold(x)` — как в v5; полная таблица — раздел 6.2.
-Отличия **v6** от v5:
+`DCacheIO`, после стр. 854 `val wfi = Flipped(new WfiReqBundle)`:
 
-- `addr_valid` обоих мостов предвыборки: `isoReset(addr_valid, false.B) && !ctl.io.busy` — маска с первого
-  такта последовательности (находка (a)); `l2_pf_en` — `isoHold`.
-- `pfCtrlFromCore`: `isoHold(core.module.io.l2PfCtrl)`, затем
-  `when (ctl.io.busy) { l2top.module.io.pfCtrlFromCore.l2_pf_master_en := false.B }` — предвыборки L2 на время
-  последовательности выключены в обоих режимах (находка (a); решение 16.11.2026).
-- `l2_pmp_resp`: при `iso` — «запрет» (все поля `PMPRespBundle` в 1). CoupledL2 читает `pmp_resp` на такт
-  позже `resp.valid` (`BestOffsetPrefetch.scala:515–530`): ответ, прошедший в последнем такте sDrain, в такте
-  sIso отбрасывается как исключение, а не принимается с нулевым PMP (находка (f)).
-- трасса: дополнительно `groups(i).bits.iretire` и `groups(i).bits.itype` → 0 при `iso` (в `L2Top.scala:297–298`
-  они захватываются `RegNext` без `valid`; находка (f)).
-- `io.hartIsInReset := l2top.module.io.hartIsInReset.toTile || ctl.io.hartInReset` — как в v5, но
-  `hartInReset` теперь `busy`.
+```scala
+  val l1_reset = Option.when(coreResetEnabled)(Flipped(new L1ResetIO(p(SoCParamsKey).CoreResetKeepL1)))
+```
 
-### 5.14. `xiangshan/XSTileWrap.scala`
+### 5.8. `DCacheWrapper.scala`: `DCacheImp`
 
-- Порты `XSTileWrapImp.io` (`Option.when(EnableCoreReset)`): `debug_reset`, `core_reset_req` (in),
-  `core_reset_busy`, `core_in_reset` (out). `hartResetReq` остаётся (upstream).
-- Стр. 109:
-  ```scala
-  val reset_sync = if (EnableCoreReset) withClockAndReset(clock, reset)(ResetGen(io.dft_reset))
-                   else withClockAndReset(clock, (reset.asBool || io.hartResetReq).asAsyncReset)(ResetGen(io.dft_reset))
-  ```
-  С `EnableCoreReset` `hartResetReq` сбрасывает только XSCore.
-- Соединения: `tile.module.io.debug_reset.foreach(_ := io.debug_reset.get)`,
-  `tile.module.io.hart_reset.foreach(_ := io.hartResetReq)` (**v6**: без ИЛИ до синхронизатора),
-  `tile.module.io.core_reset_req.foreach(_ := io.core_reset_req.get)`, выходы — наружу.
+Один блок после стр. 1711 `replacer.access(touchSets, touchWays)`, перед комментарием `// assertions`. К этому
+месту все соединения затрагиваемых портов уже сделаны (последние: массивы — стр. 1333, `missQueue` — 1532–1534,
+`store_req` — 1586, `atomic_req` — 1592).
 
-### 5.15. `top/XSNoCTop.scala`
+```scala
+  //----------------------------------------
+  // core-only reset (see xiangshan/CoreReset.scala). Must stay after every connection of the ports below: the
+  // last connection wins
+  io.l1_reset.foreach { r =>
+    r.missIdle := missQueue.io.empty.get
+    r.idle := missQueue.io.empty.get && wb.io.empty.get && !mainPipe.io.busy.get
 
-- `tileio` (после `nodeID`, стр. 248): `debug_reset`, `core_reset_req` (in), `core_reset_busy`, `core_in_reset`
-  (out) — `Option.when(socParams.EnableCoreReset)`; соединения с `core_with_l2.module.io` после стр. 262.
-- `buildLowPower`, ветка `if (socParams.WFIClockGate)` (стр. 167). Синхронизаторы строятся только при
-  `EnableCoreReset` (**v6**: в v5 синхронизатор константы строился всегда):
-  ```scala
-  val coreResetWake = Option.when(socParams.EnableCoreReset) {
-    withClockAndReset(clock, cpuReset_sync) {
-      Seq(tileio.debug_reset.get, tileio.hartResetReq, tileio.core_reset_req.get, core.io.core_reset_busy.get)
-        .map(AsyncResetSynchronizerShiftReg(_, 3, 0)).reduce(_ || _)       // one synchroniser per source
+    when (r.block) {
+      missQueue.io.wfi.wfiReq := false.B      // a WFI request holds unsent Acquires, the drain would never end
+      missQueue.io.req.valid := false.B
+      missReqArb.io.out.ready := false.B
+      missReadyGen.io.queryMQ.foreach(_.ready := false.B)
+      missQueue.io.cmo_req.valid := false.B
+      io.cmoOpReq.ready := false.B
+      mainPipe.io.store_req.valid := false.B
+      io.lsu.store.req.ready := false.B
+      mainPipe.io.atomic_req.valid := false.B
+      io.lsu.atomics.req.ready := false.B
+    }
+
+    r.keep.foreach { k =>
+      // the tag array clears itself after its reset; the data SRAMs have no reset and stay as they are
+      metaArray.reset := k.reset
+      errorArray.reset := k.reset
+      tagArray.reset := k.reset
+      // the core reset changes enables and addresses asynchronously, the contents must survive that
+      when (k.freeze) {
+        metaArray.io.write.foreach(_.valid := false.B)
+        metaArray.io.read.foreach(_.valid := false.B)
+        errorArray.io.write.foreach(_.valid := false.B)
+        errorArray.io.read.foreach(_.valid := false.B)
+        tagArray.io.write.valid := false.B
+        tagArray.io.read.foreach(_.valid := false.B)
+        bankedDataArray.io.write.valid := false.B
+        bankedDataArray.io.write_dup.foreach(_.valid := false.B)
+        bankedDataArray.io.read.foreach(_.valid := false.B)
+        bankedDataArray.io.readline.valid := false.B
+      }
+      // on the tile reset, so that it is checked during the core reset too
+      withReset(k.reset) {
+        assert(!(k.freeze && (tag_write_arb.io.out.valid || dataWriteArb.io.out.valid ||
+          mainPipe.io.meta_write.valid || mainPipe.io.error_flag_write.valid)),
+          "DCache: L1D array write while XSCore is isolated")
+      }
     }
   }
-  wfiState := withClockAndReset(clock, cpuReset_sync) {
-    coreResetWake.map(w => WfiStateNext(wfiState, isWFI && !w, isNormal, flitpend || w, false.B))
-      .getOrElse(WfiStateNext(wfiState, isWFI, isNormal, flitpend, false.B))
+```
+
+Assert смотрит на сигналы до зажима: попытки записи тоже быть не должно.
+
+### 5.9. `xiangshan/mem/MemBlock.scala`, `xiangshan/XSCore.scala`
+
+`MemBlockInlinedImp.io`, после стр. 371 `val wfi = Flipped(new WfiReqBundle)`, и `XSCoreImp.io`, после стр. 119
+`val dft_reset = ...` — одна и та же строка:
+
+```scala
+    val l1_reset = Option.when(p(SoCParamsKey).EnableCoreReset)(Flipped(new L1ResetIO(p(SoCParamsKey).CoreResetKeepL1)))
+```
+
+`MemBlock.scala`, после стр. 635 `dcache.io.wfi.wfiReq := io.wfi.wfiReq`:
+
+```scala
+  dcache.io.l1_reset.foreach(_ <> io.l1_reset.get)
+```
+
+`XSCore.scala`, после стр. 210 `memBlock.io.l2_flush_done := io.l2_flush_done`:
+
+```scala
+  memBlock.io.l1_reset.foreach(_ <> io.l1_reset.get)
+```
+
+Импорты есть (`SoCParamsKey`, `xiangshan._`). Внешний `MemBlockImp.io` — `cloneType` внутреннего. Дерево сброса
+MemBlock не меняется.
+
+### 5.10. `xiangshan/XSTile.scala`
+
+**Импорты.** `import freechips.rocketchip.util.AsyncResetSynchronizerShiftReg`; к `coupledL2.{EnableCHI, L2ParamKey}`
+добавить `PrefetchRecv`.
+
+**Diplomacy.** Стр. 51: `val beu_int_source = l2top.inner.beu.intNode` → `val beu_int_source = l2top.inner.beu_int_node` (5.11).
+После стр. 61 (`memBlock.beu_local_int_sink := ...`):
+
+```scala
+  // =========== Core-only reset (EnableCoreReset, see CoreReset.scala) ============
+  if (EnableCoreReset) {
+    require(enableL2 && coreParams.dcacheParametersOpt.nonEmpty, "EnableCoreReset needs L2 and a real DCache")
+    require(memBlock.l3_pf_sender_opt.isEmpty, "EnableCoreReset: L1 prefetch to a TileLink L3 is not supported")
   }
-  ```
-  Запрос будит остановленный такт Core+L2 как flit и не даёт остановить его до конца последовательности
-  (в FULL гейт отвечает на Probe во время сброса — такт нужен).
+  // a gate on every TileLink edge of XSCore; without EnableCoreReset the edge is upstream's
+  val coreGates = scala.collection.mutable.ListBuffer[TLQuiesceGate]()
+  private def gated(name: String, early: Boolean)(source: TLOutwardNode): TLOutwardNode =
+    if (!EnableCoreReset) source
+    else {
+      val gate = LazyModule(new TLQuiesceGate(name, early, answerProbes = name == "l1d" && !CoreResetKeepL1))
+        .suggestName(s"gate_$name")
+      coreGates += gate
+      gate.node := source
+      gate.node
+    }
+  // the bridge of the L1 -> L2 prefetch hints is cut in two, so that XSTileImp can mask it
+  val l2_pf_cut = Option.when(EnableCoreReset && l2top.inner.l2cache.exists(_.pf_recv_node.nonEmpty)) {
+    val l2_pf_from_core = BundleBridgeSink(Some(() => new PrefetchRecv))
+    val l2_pf_to_l2 = BundleBridgeSource(() => new PrefetchRecv)
+    l2_pf_from_core := memBlock.l2_pf_sender_opt.get
+    (l2_pf_from_core, l2_pf_to_l2)
+  }
+```
 
-### 5.16. `top/Top.scala`
+Соединения (стр. 65–99); меняются только эти строки, порядок прежний:
 
-XSTop создаёт `XSTile` напрямую (`Top.scala:105`), без XSTileWrap. После стр. 494 (`reset_mtvec`) три входа
-привязать к нулю: `core.module.io.debug_reset.foreach(_ := false.B)`,
-`core.module.io.hart_reset.foreach(_ := false.B)`, `core.module.io.core_reset_req.foreach(_ := false.B)`; выходы
-`core_reset_busy`, `core_in_reset` не подключать. `hartreset` Debug Module в XSTop по-прежнему сбрасывает весь
-тайл (`Top.scala:617–621`, upstream): сброс только ядра в XSTop не выведен, целевой верх — XSNoCTop / XSTileWrap.
+```scala
+  coreParams.dcacheParametersOpt.map { _ =>
+    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := gated("l1d", early = false)(
+      memBlock.dcache_port := memBlock.l1d_to_l2_buffer.node := memBlock.dcache.clientNode)
+  }
+
+  l2top.inner.misc_l2_pmu := l2top.inner.l1i_logger := gated("l1i", early = true)(memBlock.frontendBridge.icache_node)
+  if (!coreParams.softPTW) {
+    l2top.inner.misc_l2_pmu := l2top.inner.ptw_logger := l2top.inner.ptw_to_l2_buffer.node :=
+      gated("ptw", early = true)(memBlock.ptw_to_l2_buffer.node)
+  }
+  ...
+        recv := l2_pf_cut.map(_._2).getOrElse(memBlock.l2_pf_sender_opt.get)     // was: recv := memBlock.l2_pf_sender_opt.get
+  ...
+  l2top.inner.i_mmio_port := l2top.inner.i_mmio_buffer.node :=
+    gated("i_mmio", early = true)(memBlock.frontendBridge.instr_uncache_node)
+  if (soc.EnableICacheCtrl) {
+    // the core is the manager here. Not early: the MMIO access of the core itself must still reach it in sQuiesce
+    memBlock.frontendBridge.icachectrl_node := gated("icachectrl", early = false)(l2top.inner.icachectrl_port_opt.get)
+  }
+  l2top.inner.d_mmio_port := gated("d_mmio", early = true)(memBlock.uncache_port)
+```
+
+`core_l3_pf_port` (стр. 47) — как в upstream. Комментарий `// was` в код не переносить.
+
+**Порты** `XSTileImp.io`, после стр. 126 `val l2_flush_done = ...`:
+
+```scala
+      // reset of XSCore alone. Requests: asynchronous levels from flip-flops, held until core_reset_busy; never
+      // cancelled. debug_reset: ndmreset, hart_reset: hartreset of this hart, core_reset_req: the cluster
+      val debug_reset = Option.when(EnableCoreReset) (Input(Bool()))
+      val hart_reset = Option.when(EnableCoreReset) (Input(Bool()))
+      val core_reset_req = Option.when(EnableCoreReset) (Input(Bool()))
+      // tile clock: the sequence is running / the reset of XSCore is asserted (the core runs only when busy is 0)
+      val core_reset_busy = Option.when(EnableCoreReset) (Output(Bool()))
+      val core_in_reset = Option.when(EnableCoreReset) (Output(Bool()))
+```
+
+**Логика.** Стр. 231–233 (`if (debugOpts.ResetGen && enableL2) { core.module.reset := l2top.module.reset_core }`)
+заменить на:
+
+```scala
+    if (EnableCoreReset) {
+      val coreResetCtrl = Module(new CoreResetCtrl())
+      val ctl = coreResetCtrl.io
+      // one synchroniser per asynchronous source, combined after it
+      ctl.req := Seq(io.debug_reset.get, io.hart_reset.get, io.core_reset_req.get)
+        .map(AsyncResetSynchronizerShiftReg(_, 3, 0)).reduce(_ || _)
+      io.core_reset_busy.get := ctl.busy
+      io.core_in_reset.get := ctl.coreReset
+
+      coreGates.foreach { g =>
+        g.module.io.block := (if (g.early) ctl.busy else ctl.drain)
+        g.module.io.isolate := ctl.isolate
+      }
+      ctl.earlyQuiet := coreGates.filter(_.early).map(_.module.io.quiet).reduce(_ && _)
+      ctl.gatesQuiet := coreGates.map(_.module.io.quiet).reduce(_ && _)
+
+      val l1 = core.module.io.l1_reset.get
+      l1.block := ctl.busy
+      ctl.missIdle := l1.missIdle
+      ctl.idle := l1.idle
+      ctl.coreInReset := core.module.io.resetInFrontend
+
+      // the reset of XSCore and of the bus error unit, which holds errors of the software that ran before
+      val coreBaseReset = if (debugOpts.ResetGen) l2top.module.reset_core.asBool else reset.asBool
+      val xscoreReset = withClockAndReset(clock, (coreBaseReset || ctl.coreReset).asAsyncReset) { ResetGen(io.dft_reset) }
+      core.module.reset := xscoreReset
+      l2top.module.io.beu_ctl.get.reset := xscoreReset
+      l2top.module.io.beu_ctl.get.mask := ctl.busy
+      l1.keep.foreach { k =>
+        k.freeze := ctl.isolate
+        k.reset := withClockAndReset(clock, coreBaseReset.asAsyncReset) { ResetGen(io.dft_reset) }
+      }
+
+      // Every output of XSCore reads 0 on the tile side while busy (the connections above are upstream's, these
+      // win). busy is a register, set long before the core reset and cleared with isolate.
+      def mask(x: Data): Unit = when (ctl.busy) { x := 0.U.asTypeOf(x) }
+      l2_pf_cut.foreach { case (fromCore, toL2) =>
+        toL2.out.head._1 := fromCore.in.head._1
+        mask(toL2.out.head._1)
+      }
+      mask(l2top.module.io.cpu_halt.fromCore)
+      mask(l2top.module.io.cpu_critical_error.fromCore)
+      mask(l2top.module.io.msiAck.fromCore)
+      l2top.module.io.teemsiAck.foreach(a => mask(a.fromCore))
+      mask(l2top.module.io.traceCoreInterface.fromCore.toEncoder)
+      mask(l2top.module.io.beu_errors.icache)
+      mask(l2top.module.io.beu_errors.dcache)
+      mask(l2top.module.io.beu_errors.uncache)
+      l2top.module.io.l2_flush_en.foreach(mask(_))
+      io.l2_flush_en.foreach(mask(_))
+      mask(l2top.module.io.pfCtrlFromCore)          // also turns the L2 prefetchers off
+      mask(l2top.module.io.debugTopDown.robHeadPaddr)
+      mask(l2top.module.io.debugTopDown.robTrueCommit)
+      mask(io.debugTopDown.robHeadPaddr)
+      // the L2 prefetcher translates through the core. It ignores ready for its requests and repeats one that got
+      // no response; ready is masked because it also reaches the ready of its training input
+      mask(l2top.module.io.l2_tlb_req.req.ready)
+      mask(l2top.module.io.l2_tlb_req.resp.valid)
+      // the exception: "in reset" is 1
+      when (ctl.busy) {
+        l2top.module.io.hartIsInReset.resetInFrontend := true.B
+        io.hartIsInReset := true.B
+      }
+    } else if (debugOpts.ResetGen && enableL2) {
+      core.module.reset := l2top.module.reset_core
+    }
+```
+
+- `io.hartIsInReset` перекрывается напрямую: регистр в L2Top (`L2Top.scala:314–316`) дал бы 1 на такт позже.
+- Новый выход XSCore обязан получить `mask` или строку в таблице 6.2 с обоснованием.
+
+### 5.11. `xiangshan/L2Top.scala`
+
+`L2TopInlined`, после стр. 109 `val beu_local_int_source_buffer = IntBuffer()`:
+
+```scala
+  // the bus error unit is reset with XSCore (EnableCoreReset), its interrupt to the PLIC is masked meanwhile
+  val beu_int_gate = Option.when(EnableCoreReset)(IntAdapterNode())
+  beu_int_gate.foreach(_ := beu.intNode)
+  val beu_int_node: IntOutwardNode = beu_int_gate.getOrElse(beu.intNode)
+```
+
+`Imp.io`, после стр. 249 `val dft_reset_out = ...`:
+
+```scala
+      val beu_ctl = Option.when(EnableCoreReset)(new Bundle {
+        val reset = Input(AsyncReset())
+        val mask  = Input(Bool())
+      })
+```
+
+`Imp`, после стр. 265 `beu.module.io.errors.uncache := io.beu_errors.uncache`:
+
+```scala
+    io.beu_ctl.foreach { c =>
+      beu.module.reset := c.reset
+      when (c.mask) { beu_int_out(0) := false.B }     // NMI of the core
+      val gate = beu_int_gate.get
+      (gate.in zip gate.out).foreach { case ((i, _), (o, _)) =>
+        o := i
+        when (c.mask) { o.foreach(_ := false.B) }
+      }
+    }
+```
+
+Внешний `L2Top` не меняется: его `io` — `cloneType` внутреннего с `<>`, порт пробрасывается сам. TileLink-запрос к
+BEU в точке сброса невозможен: к нему ведут только `i_mmio` и `d_mmio` (стр. 151–153; `mmio_port` диапазон BEU
+отфильтровывает, 167–171), и оба гейта тихие. При сбросе тайла BEU выходит из сброса на 3 такта позже L2Top —
+раньше ядра.
+
+### 5.12. `xiangshan/XSTileWrap.scala`
+
+`XSTileWrapImp.io`, после стр. 103 `val l2_flush_done = ...`:
+
+```scala
+      // reset of XSCore alone (see XSTile); hartreset of the hart is hartResetReq, which then resets only XSCore
+      val debug_reset = Option.when(EnableCoreReset) (Input(Bool()))
+      val core_reset_req = Option.when(EnableCoreReset) (Input(Bool()))
+      val core_reset_busy = Option.when(EnableCoreReset) (Output(Bool()))
+      val core_in_reset = Option.when(EnableCoreReset) (Output(Bool()))
+```
+
+Стр. 109 заменить на:
+
+```scala
+    // a tile reset by hartResetReq in the middle of CHI traffic would break the link
+    val reset_sync = if (EnableCoreReset) withClockAndReset(clock, reset)(ResetGen(io.dft_reset))
+      else withClockAndReset(clock, (reset.asBool || io.hartResetReq).asAsyncReset)(ResetGen(io.dft_reset))
+```
+
+После стр. 167 `io.l2_flush_done.foreach { ... }`:
+
+```scala
+    tile.module.io.debug_reset.foreach(_ := io.debug_reset.get)
+    tile.module.io.hart_reset.foreach(_ := io.hartResetReq)
+    tile.module.io.core_reset_req.foreach(_ := io.core_reset_req.get)
+    io.core_reset_busy.foreach(_ := tile.module.io.core_reset_busy.get)
+    io.core_in_reset.foreach(_ := tile.module.io.core_in_reset.get)
+```
+
+### 5.13. `top/Top.scala`
+
+В `class XSTop`, после стр. 91 (`require(!useExternalLLC || enableCHI, ...)`):
+
+```scala
+  require(!EnableCoreReset, "EnableCoreReset is supported by XSNoCTop only")
+```
+
+Других изменений нет: без `EnableCoreReset` новых портов у XSTile нет.
+
+### 5.14. `top/XSNoCTop.scala`
+
+`tileio`, после стр. 248 `val nodeID = ...`:
+
+```scala
+    // reset of XSCore alone (see XSTileWrap)
+    val debug_reset = Option.when(socParams.EnableCoreReset)(Input(Bool()))
+    val core_reset_req = Option.when(socParams.EnableCoreReset)(Input(Bool()))
+    val core_reset_busy = Option.when(socParams.EnableCoreReset)(Output(Bool()))
+    val core_in_reset = Option.when(socParams.EnableCoreReset)(Output(Bool()))
+```
+
+После стр. 262 `core_with_l2.module.io.nodeID.get := tileio.nodeID`:
+
+```scala
+  core_with_l2.module.io.debug_reset.foreach(_ := tileio.debug_reset.get)
+  core_with_l2.module.io.core_reset_req.foreach(_ := tileio.core_reset_req.get)
+  tileio.core_reset_busy.foreach(_ := core_with_l2.module.io.core_reset_busy.get)
+  tileio.core_in_reset.foreach(_ := core_with_l2.module.io.core_in_reset.get)
+```
+
+`buildLowPower`, ветвь `if (socParams.WFIClockGate)`, стр. 167 `wfiState := ...` заменить на:
+
+```scala
+      // the sequence runs on the Core+L2 clock: a request wakes it like a flit, busy keeps it running (the request
+      // may drop while isWFI is still 1 in its synchroniser). One synchroniser per source
+      val coreResetWake = Option.when(socParams.EnableCoreReset) {
+        withClockAndReset(clock, cpuReset_sync) {
+          Seq(tileio.debug_reset.get, tileio.hartResetReq, tileio.core_reset_req.get, core.io.core_reset_busy.get)
+            .map(AsyncResetSynchronizerShiftReg(_, 3, 0)).reduce(_ || _)
+        }
+      }
+      wfiState := withClockAndReset(clock, cpuReset_sync) {
+        coreResetWake.map(w => WfiStateNext(wfiState, isWFI && !w, isNormal, flitpend || w, false.B))
+          .getOrElse(WfiStateNext(wfiState, isWFI, isNormal, flitpend, false.B))
+      }
+```
 
 ---
 
@@ -692,67 +960,58 @@ XSTop создаёт `XSTile` напрямую (`Top.scala:105`), без XSTileW
 
 ### 6.1. TileLink
 
-| Ребро | Роль ядра | Адаптер | Что зажато при `isolate` |
-|---|---|---|---|
-| l1d (TL-C) | клиент | `TLQuiesceGate("l1d", early = false)` | к L2: `a.valid`, `c.valid`, `e.valid` = 0 (C — кроме ProbeAck самого гейта), `d.ready` = 0, `b.ready` = 0 / `takeB`; к ядру: `b.valid`, `d.valid` = 0, `a.ready`, `c.ready`, `e.ready` = 0 |
-| l1i, ptw, i_mmio, d_mmio (TL-UL) | клиент | `TLQuiesceGate(_, early = true)` | `a.valid` = 0, `d.ready` = 0; к ядру `d.valid` = 0, `a.ready` = 0 |
-| icachectrl (TL-UL) | менеджер | `TLResetIsolation` | к ядру `a.valid` = 0, `d.ready` = 0; к тайлу `a.ready` = 0, `d.valid` = 0 |
+| Ребро | Роль ядра | Гейт | `block` | При `isolate` |
+|---|---|---|---|---|
+| l1d (TL-C) | клиент | `early = false`, `answerProbes` в FULL | `drain` | к L2: `a / c / e.valid` = 0 (C — кроме ProbeAck самого гейта), `d.ready` = 0, `b.ready` = 0, в FULL — от регистров гейта; к ядру: `b / d.valid` = 0, `a / c / e.ready` = 0 |
+| l1i, ptw, i_mmio, d_mmio (TL-UL) | клиент | `early = true` | `busy` | к L2: `a.valid` = 0, `d.ready` = 0; к ядру: `d.valid` = 0, `a.ready` = 0 |
+| icachectrl (TL-UL) | менеджер | `early = false` | `drain` | к ядру: `a.valid` = 0, `d.ready` = 0; к тайлу: `a.ready` = 0, `d.valid` = 0 |
 
-Поля `bits` квалифицированы своим `valid` и отдельно не зажимаются. Регистры управления DCache
-(`EnableDCacheCtrl`) подключены к `uncache_xbar` внутри MemBlock (`MemBlock.scala:286–290`) и границу не
-пересекают.
+`bits` квалифицированы своим `valid`. Регистры управления DCache подключены к `uncache_xbar` внутри MemBlock
+(`MemBlock.scala:286–290`) и границу не пересекают.
 
-### 6.2. Боковые сигналы (выходы `XSCoreImp.io` и мосты)
+### 6.2. Боковые сигналы
 
-Все зажимы — в `XSTileImp`, все — от регистра `isolate`, то есть с первого такта sIso (за `isoCycles` тактов
-до сброса) и до первого такта после sRelease. `isoReset(x, r) = Mux(iso, r, x)`,
-`isoHold(x) = Mux(iso, RegEnable(x, !iso), x)`.
+Правило: **каждый выход `XSCoreImp.io` на стороне тайла читается как 0, пока `busy` = 1.** Исключения — в таблице.
 
-| Сигнал ядра | Потребитель в домене тайла | Зажим |
+| Выход ядра | Потребитель | Почему 0 годится |
 |---|---|---|
-| `cpu_halt` | L2Top `RegNext` → порт; `l2.io_cpu_halt` (`L2Top.scala:276`, `:372`); XSNoCTop `isWFI` | `isoReset(_, false.B)` |
-| `cpu_critical_error` | L2Top `RegNext` → порт | `isoReset(_, false.B)` |
-| `msiAck`, `teemsiAck` | IMSIC, четырёхфазное рукопожатие (`ChiselAIA/…/IMSIC.scala:184–192, 771–797`) | `isoReset(_, false.B)`; hold дал бы зависание моста |
-| `resetInFrontend` | L2Top `hartIsInReset` (`:314–316`); `CoreResetCtrl.coreInReset` | в L2Top — `isoReset(_, true.B)`; в контроллере — квалификатор `releasing` |
-| `traceCoreInterface.toEncoder.groups(i).valid` | L2Top `RegNext`, `RegEnable` (`:286–306`) | `isoReset(_, false.B)` |
-| `...groups(i).bits.iretire`, `.itype` | L2Top `RegNext` без valid | `isoReset(_, 0.U)` (**v6**) |
-| `...groups(i).bits.iaddr`, `.ilastsize`, `priv`, `trap` | L2Top `RegEnable` по `valid` | не нужен (enable зажат) |
-| `...toEncoder.mstatus` | L2Top `RegNext` | `isoHold` |
-| `beu_errors.{icache,dcache,uncache}.ecc_error.valid` | BusErrorUnit | `isoReset(_, false.B)`; `bits` — по valid |
-| `l2_flush_en` | L2 (`l2.io.l2Flush`), порт тайла | `isoReset(_, false.B)` |
-| `power_down_en` | в XSTile не подключён (`XSCore.scala:97`, `dontTouch`) | — |
-| `l2PfCtrl` | префетчер L2 | `isoHold`; `l2_pf_master_en` = 0 при `busy` (**v6**) |
-| мост L1 → L2 `PrefetchRecv.addr_valid` | префетчер L2 (`CoupledL2.scala:385`) | `isoReset(_, false.B) && !busy` (**v6**) |
-| мост `PrefetchRecv.l2_pf_en` | в CoupledL2 55d8e69 не используется (`CoupledL2.scala:383–388`) | `isoHold` (**v6**) |
-| мост `PrefetchRecv.addr`, `pf_source` | по `addr_valid` | — |
-| мост L1 → L3 `huancun.PrefetchRecv` (если есть L3) | L3 | как L1 → L2 |
-| `l2_tlb_req.req.ready`, `.resp.valid` | префетчер L2 (ядро — ответчик) | `isoReset(_, false.B)`; `resp.bits` — по valid |
-| `l2_pmp_resp` | префетчер L2, на такт позже `resp.valid` | `isoReset(_, все поля 1)` (**v6**) |
-| `debugTopDown.robHeadPaddr.valid` | L2 TopDown, порт тайла | `isoReset(_, false.B)`; `bits` — по valid |
-| `debugTopDown.robTrueCommit` | L2 TopDown | `isoHold` |
-| `l1_quiesce.done`, `.idle` | `CoreResetCtrl` | `&& !isolate` в контроллере |
-| `l1_quiesce.alive` | `CoreResetCtrl` | `&& releasing` |
+| `cpu_halt`, `cpu_critical_error` | порты тайла, L2, `isWFI` в XSNoCTop | значение в сбросе |
+| `msiAck`, `teemsiAck` | IMSIC, четырёхфазное рукопожатие (`ChiselAIA/…/IMSIC.scala:184–192, 771–797`) | значение в сбросе; удержанная 1 подвесила бы мост |
+| `traceCoreInterface.toEncoder` | трассировщик | `valid` = 0; `itype`, `iretire`, `mstatus` L2Top захватывает без `valid` (`L2Top.scala:294–298`) |
+| `beu_errors.{icache,dcache,uncache}` | BEU | ошибок нет |
+| `l2_flush_en` | L2, порт тайла, автомат питания | новая очистка L2 не начнётся |
+| `l2PfCtrl` | предвыборка L2 | `l2_pf_master_en` = 0 выключает BOP, TP и приёмник подсказок (`Prefetcher.scala:241–244`) |
+| мост `PrefetchRecv` | приёмник подсказок L2 | `addr_valid` = 0 |
+| `debugTopDown.*` | счётчики TopDown | статистика |
+| `l2_tlb_req.req.ready` | `train.ready` VBOP (`BestOffsetPrefetch.scala:739`) | обучение приостановлено; свои запросы VBOP выдаёт без оглядки на `ready` (`:459–463`) |
+| `l2_tlb_req.resp.valid` | VBOP | запись без ответа повторит запрос (`:563`) |
+| **Исключения** | | |
+| `resetInFrontend` → L2Top, `io.hartIsInReset` | Debug Module | 1 |
+| `resetInFrontend` → `CoreResetCtrl` | `coreUp` | квалификатор `!coreReset` |
+| `l1_reset.missIdle`, `.idle` | `CoreResetCtrl` | квалификатор `!isolate` |
+| `l2_pmp_resp`, `l2_tlb_req.resp.bits` | VBOP | не маскируются: читаются только при `resp.valid` или `RegNext(resp.valid)` — регистре тайла (`:515–532`). Ответ PMP к последнему `resp` приходит в первом такте `busy`, ядро ещё живо |
+| `power_down_en` | не подключён (`XSCore.scala:97`) | — |
 
-Функциональная маска, не изоляция: `core.module.io.l2_tlb_req.req.valid := false.B` при `busy` (вход ядра;
-запросов трансляции от L2 во время последовательности нет).
+Выходы BEU (домен сброса ядра) в домен тайла: оба прерывания замаскированы `busy` (5.11); `d.valid` — функция
+`a.valid` из буфера на сбросе тайла, равного 0.
 
-Входы ядра (прерывания через `IntBuffer` тайла, `msiInfo`, `clintTime`, `reset_vector`, `l2_hint`,
-`perfEvents`, `l2_flush_done`, DFT) изоляции не требуют. `XSCoreBase.csrOut` (`XSCore.scala:64`) никуда не
-подключён. Пересечения через `BoringUtils` / ChiselDB / DiffTest / `XSPerf` — только симуляция, не
-изолируются.
+Входы ядра (прерывания, `msiInfo`, `clintTime`, `reset_vector`, `l2_hint`, `perfEvents`, `l2_tlb_req.req`, DFT) не
+маскируются: приёмник в сбросе, а при снятии сброса они синхронны. Пересечения через `BoringUtils` / ChiselDB /
+DiffTest / `XSPerf` — только симуляция.
 
 ### 6.3. Правила RDC (для инструмента)
 
-- **Домены.** `rst_core` — выход `ResetGen` в XSTile и вся цепочка ResetGen под ним; источник —
+- **Домены.** `rst_core` — выход `ResetGen` в XSTile, вся цепочка под ним и BEU; источник —
   `coreBaseReset || coreReset`, оба слагаемых — выходы триггеров такта тайла. Установка асинхронная, снятие
   синхронное. `rst_tile` — сброс тайла (`reset_sync` в XSTileWrap, цепочка L2Top). Такт один.
 - **R1.** Любой путь из триггера `rst_core` в триггер или память `rst_tile` (или без сброса, но в логике
-  тайла) проходит через вентиль с квалификатором `isolate` (в KEEP для массивов — `freeze`, тот же регистр).
-- **R2.** Квалификаторы — регистры `rst_tile`: `isolate`, `releasing`. Декод `state` квалификатором не служит.
-- **R3. Опережение.** `isolate` = 1 не меньше `isoCycles` ≥ 1 полных тактов до фронта `coreReset` (assert
-  раздела 2.5, формальное свойство).
-- **R4. Снятие.** `isolate` падает не раньше чем через полный такт после того, как `alive` = 1 и
-  `resetInFrontend` = 0; оба меняются синхронно (снятие сброса синхронизовано ResetGen).
+  тайла) проходит через вентиль с квалификатором.
+- **R2.** Квалификаторы — регистры `rst_tile`: `busy` (боковые сигналы, прерывания BEU), `isolate` (TileLink,
+  freeze, входы контроллера), `coreReset` (`coreInReset`). Декод `state` квалификатором не служит.
+- **R3. Опережение.** `isolate` = 1 ровно один полный такт до фронта `coreReset`, `busy` — не меньше трёх
+  (assert раздела 2.1).
+- **R4. Снятие.** `isolate` и `busy` падают через полный такт после `resetInFrontend` = 0; снятие сброса ядра
+  синхронно (ResetGen).
 - **R5. KEEP, память.** Модули meta / error / tag — на `rst_tile`; `bankedDataArray` — на `rst_core`. Все входы
   разрешения зажаты `freeze` на границе модулей: запись — всех четырёх массивов, чтение — SRAM тегов и
   данных, `read.valid` — meta и error. Адрес и данные квалифицированы разрешением (CE = 0 ⇒ SRAM не
@@ -766,14 +1025,14 @@ XSTop создаёт `XSTile` напрямую (`Top.scala:105`), без XSTileW
   - (б) **Адрес и данные SRAM** тегов и данных — комбинационно от триггеров ядра; квалифицированы CE / WE = 0.
   - (в) **Выходы массивов** (ответы чтения meta / error / tag / data) идут в логику `rst_core`, которая в это
     время в сбросе; в домен тайла не возвращаются.
-  - (г) **Регистры MBIST-цепочки массива тегов** (`MbistPipeline` в `DuplicatedTagArray`, `TagArray.scala:128`) —
-    на `rst_tile` (как в v5); их входы — DFT-сигналы тайла, не логика ядра. Режим MBIST — только при общем
-    сбросе.
+  - (г) **MBIST-цепочка массива тегов** (`MbistPipeline` в `DuplicatedTagArray`, `TagArray.scala:128`) — на `rst_tile`,
+    а её входы — от регистров вышестоящего `MbistPipeMemBlk` (`MemBlock.scala:2217`) на `rst_core`. Управляющие
+    регистры цепочки сбрасываются в 0 и вне MBIST равны 0 (`MbistPipeline`: `reqReg`, `allReg`, `wenReg`, `renReg`,
+    `arrayReg`), поэтому асинхронный сброс их не меняет. Режим MBIST — только при общем сбросе.
   - (д) В FULL массивы остаются на `rst_core`, R5 не применяется.
-  - (е) OR на пути сброса `coreBaseReset || coreReset`: в работе `coreReset` меняется, только когда
-    `coreBaseReset` = 0; при установке сброса тайла оба меняются асинхронно, иголка на OR безвредна — `ResetGen`
+  - (е) ИЛИ на пути сброса `coreBaseReset || coreReset`: в работе `coreReset` меняется, только когда
+    `coreBaseReset` = 0; при установке сброса тайла оба меняются асинхронно, иголка на ИЛИ безвредна — `ResetGen`
     снимает сброс только после трёх фронтов.
-- **Вход в ядро.** Сигналы тайл → ядро не изолируются: приёмник в сбросе, а при снятии сброса они синхронны.
 
 ---
 
@@ -792,7 +1051,7 @@ XSTop создаёт `XSTile` напрямую (`Top.scala:105`), без XSTileW
 | Grant → GrantAck до сброса (счётчик `grants`) | Grant — и ответ, и запрос | [@9.3.9], [@5] |
 | Release → ReleaseAck до сброса (счётчик `releases`) | идентификатор занят до ответа | [@6.4] |
 | A закрыт, C / D / E идут | приоритет каналов A < B < C < D < E | [@2.2] |
-| Удержание Probe (KEEP; sDrain / sIso в FULL) | предложенный beat должен быть принят «eventually» — длительность не ограничена, но конечна | правило 3.i [@5] |
+| Удержание Probe (KEEP; sDrain в FULL) | предложенный beat должен быть принят «eventually» — длительность не ограничена, но конечна | правило 3.i [@5] |
 | `ProbeAck NtoN` от гейта (FULL) | ProbeAck несёт Shrink или Report; NtoN — Report; поля `source`, `address`, `size` — из Probe, `corrupt` = 0 | [@9.3.5], табл. 36, [@9.1.4], табл. 31 |
 | Probe к клиенту без прав законен и прав не меняет | «Probing Master Agents to cap their permissions at a more permissive level than they currently have is allowed» | [@9.3.3] |
 | Нет ProbeAckData с NtoN | гейт данных не шлёт | [@9.3.6] |
@@ -835,7 +1094,7 @@ XSTop создаёт `XSTile` напрямую (`Top.scala:105`), без XSTileW
 
    Окно в обоих случаях: от Grant на AcquirePerm до первого ReleaseData / ProbeAckData этой строки. Решение
    пользователя 16.11.2026: **не исправлять, описать** (здесь и в PDF). Вариант исправления — В1 (раздел 10).
-4. **Probe в sDrain / sIso держится, а не отвечается.** Нарушением не является (правило 3.i), длительность —
+4. **Probe в sDrain держится, а не отвечается.** Нарушением не является (правило 3.i), длительность —
    единицы тактов.
 
 В KEEP нарушений протокола нет; цена — удержание Probe на всё время сброса (раздел 8.2).
@@ -846,172 +1105,174 @@ XSTop создаёт `XSTile` напрямую (`Top.scala:105`), без XSTileW
 
 ### 8.1. Общие
 
-- **Нет таймаута.** Если L2 не отвечает (нет Grant / ReleaseAck) или Probe не завершается, последовательность
-  стоит в sQuiesce / sDrain, `busy` = 1, `core_in_reset` = 0. Сторожевой таймер — на кластере.
-- **Протокол запроса.** Уровень; держать до `core_reset_busy` = 1 (если `busy` не используется — не меньше
-  16 тактов тайла: синхронизатор 3 такта, с `WFIClockGate` ещё пробуждение такта). Запрос не отменяется.
-  Сброс длится, пока запрос высокий, но не меньше `rstCycles`; ядро стартует после снятия запроса, когда
-  `busy` упадёт.
-- **Входы запроса — только с выходов триггеров** (находка 12 ревью). `debug_reset`, `hartResetReq`,
-  `core_reset_req` асинхронны к такту тайла, но не должны иметь иголок: запрос не отменяется, и иголка,
-  пойманная синхронизатором, запускает полный сброс ядра. Комбинационная логика перед входом запрещена.
-- **`reset_vector`.** Менять, пока запрос высокий; значение должно быть стабильным **от снятия запроса до
-  `busy` = 0**. `core_in_reset` означает только «сброс установлен» и падает в начале sRelease, а ядро
-  выходит из сброса ещё ~20 тактов; к тому же вектор доходит до ядра через `DelayN(5)` (`L2Top.scala:255, 266`).
-- **CDC запроса** (находка (c)): у каждого источника свой синхронизатор, ИЛИ — после. Синхронизаторы тайла
-  стоят на (возможно остановленном) такте тайла; XSNoCTop будит такт своими синхронизаторами на свободном
-  такте. Короткий запрос при остановленном такте теряется — отсюда требование «держать до `busy`». Интегратор,
-  ставящий XSTile / XSTileWrap без XSNoCTop, обязан сам разбудить такт по запросу и держать его до конца
-  последовательности (в FULL гейт отвечает на Probe в сбросе).
-- **Питание.** Запрос во время последовательности выключения (`lpState` ≠ sIDLE, `XSNoCTop.scala:109–130`)
-  не поддержан: `l2_flush_en` и `cpu_halt` при изоляции зажаты в 0, а у `lpStateNext` нет перехода назад в
-  sIDLE (`utils/LowPowerState.scala:44–51`) — автомат питания остаётся в промежуточном состоянии,
-  восстановление — только сбросом тайла. Кластер не должен запрашивать сброс ядра после `l2_flush_en`.
-- **MMIO.** Запросы некогерентных агентов, не прошедшие гейт до начала последовательности, теряются со
-  сбросом, включая закоммиченный MMIO store в ожидании гейта. Начатые — завершаются (`earlyQuiet`).
-- **Зависшее устройство.** MMIO-запрос без ответа держит `earlyQuiet` = 0 — сброс не начнётся.
-- **MSI.** Рукопожатие с IMSIC четырёхфазное; `msiAck` = 0 при изоляции безопасен. MSI, принятые ядром до
-  сброса, теряются вместе с interrupt file ядра (он сбрасывается).
-- **XSTop** (TileLink L3) — порты привязаны к нулю, сброс только ядра не выведен (5.16).
-- **Новая логика в DCache.** Любая новая очередь или конвейер, способные держать транзакцию, требуют флага
-  пустоты в `DCacheQuiesceUnit`.
-- **Трассировка, BEU, TopDown** во время изоляции молчат; `mstatus`, `robTrueCommit`, `l2PfCtrl` — последние
-  значения до сброса.
+- **Незавершённая последовательность лишает отладки.** Таймаута нет: если L2 или MMIO-устройство не отвечает,
+  последовательность стоит в sQuiesce / sDrain с `busy` = 1 и `core_in_reset` = 0. Гейты при этом закрывают выборку
+  команд, в том числе из debug ROM, а Debug Module видит харт в сбросе — подключиться отладчиком нельзя. Помогает
+  только сброс тайла. Сторожевой таймер — на кластере.
+- **Протокол запроса.** Уровень; держать до `core_reset_busy` = 1 (если `busy` не используется — не меньше 16
+  тактов тайла). Ядро стартует после снятия запроса, когда `busy` упадёт.
+- **Короткий запрос при остановленном такте теряется.** Синхронизаторы тайла стоят на такте тайла; при
+  `WFIClockGate` XSNoCTop будит его своими синхронизаторами на свободном такте, на это нужно время. Отсюда правило
+  «держать до `busy`». Интегратор XSTile / XSTileWrap без XSNoCTop обязан сам разбудить такт по запросу и держать его
+  до конца последовательности.
+- **Входы запроса — только с выходов триггеров.** Запрос не отменяется: иголка, пойманная синхронизатором,
+  запускает полный сброс ядра. Комбинационная логика перед входом запрещена.
+- **`reset_vector`** стабилен от снятия запроса до `busy` = 0 (до ядра он идёт через `DelayN(5)`,
+  `L2Top.scala:255, 266`). По `core_in_reset` судить о старте ядра нельзя.
+- **Состояние вне ядра не сбрасывается, его чистит прошивка.** Частный CLINT / TIMER (`UsePrivateClint`,
+  `XSTileWrap.scala:52`): `mtimecmp` и `msip` прежние, прерывание может ждать сразу после старта (пока `mie` = 0, оно не
+  берётся). PLIC: незавершённый claim остаётся за хартом, нужен complete. Конфигурация PLIC, IOPMP и устройств —
+  прежняя.
+- **BEU сбрасывается с ядром.** `cause`, `value`, `accrued` и разрешения прерываний теряются: причину ошибки после
+  сброса прочитать нельзя. Ошибки ECC от L2, пришедшие, пока BEU в сбросе, и ошибки L1 за время опустошения не
+  записываются.
+- **MMIO.** Запросы некогерентных агентов, не прошедшие гейт до начала последовательности, теряются, включая
+  закоммиченный MMIO store в ожидании гейта. Начатые завершаются.
+- **MSI**, принятые ядром до сброса, теряются вместе с interrupt file ядра.
+- **sbuffer.** Закоммиченные store, не записанные в DCache, теряются в обоих режимах.
+- **Питание.** Запрос после начала последовательности выключения (`l2_flush_en` = 1, `lpState` ≠ sIDLE,
+  `XSNoCTop.scala:109–130`) не поддержан: `l2_flush_en` и `cpu_halt` маскируются, а у `lpStateNext` нет перехода назад в sIDLE
+  (`utils/LowPowerState.scala:44–51`). Восстановление — только сбросом тайла.
+- **Предвыборка L2 (VBOP) хранит виртуальные адреса** прежней программы и после старта ядра транслирует их уже в
+  новом контексте. Следствие — только лишние чтения в L2: ответ проходит проверку PMP / PMA и в ядро не попадает.
+- **Трасса, BEU, TopDown** молчат с первого такта последовательности; команды, завершённые за время
+  опустошения, в трассу не попадают.
+- **XSTop**, TL-L3 и FakeDCache не поддержаны (`require`). `hartreset` в XSTop сбрасывает весь тайл, как в upstream.
+- **Новая логика в DCache**, способная держать транзакцию, должна войти в `missIdle` или `idle`.
 
-### 8.2. KEEP: удержанный Probe останавливает снупы (находка (a))
+### 8.2. KEEP
 
-Probe к L1D, предложенный в sDrain … sRelease, ждёт в SourceB; его MSHR занята всё это время.
-
-- Снуп HN к строке L1D (TRUNK, либо любой с клиентом для SnpUnique\* / SnpCleanInvalid / SnpMakeInvalid\*)
-  занимает MSHR и ждёт до конца сброса. Каждый следующий такой снуп — ещё одна MSHR; когда свободных нет,
-  RXSNP встаёт (вывод независимого ревью v5; условия Probe сверены по `tl2chi/MainPipe.scala`, исчерпание
-  MSHR — нет).
-- MSHR предвыборки L2 может выбрать жертвой строку L1D (директория не избегает путей с клиентом,
-  `Directory.scala:272–287`) и послать rProbe; снуп HN к этой жертве встаёт в RXSNP по `replaceBlockSnp`
-  (`tl2chi/RXSNP.scala:82–87`), а RXSNP — одна очередь: за ним встают **все** снупы к этому RN, в том числе
-  к строкам, которых в L1D нет.
-- В RTL-симуляции сработают assert-ы CoupledL2: `STALL_CNT_MAX` = 28000 тактов (`RXSNP.scala:124`) и
-  `VALID_CNT_MAX` = 400000 тактов (`MSHR.scala:1460`).
-
-Что сделано в базовом варианте (оба режима, RTL одинаков):
-
-1. подсказки предвыборки L1 → L2 и L1 → L3 маскируются с первого такта последовательности (`busy`), а не с
-   `isolate`;
-2. `l2_pf_master_en` = 0 при `busy`: BOP, TP и приёмник подсказок L2 новых запросов не создают
-   (`Prefetcher.scala:241–244`);
-3. запросы трансляции L2 → TLB ядра маскируются при `busy` (v5).
-
-Что остаётся: MSHR предвыборки, выделенная до начала последовательности, может дойти до rProbe уже во время
-сброса (жертва выбирается при заполнении); очередь `pftQueue` допускает несколько запросов после маски.
-Сигнала «L2 без предвыборок в полёте» у CoupledL2 нет; без её изменения окно не закрыть.
-
-**Последовательности подряд** (находка 4 ревью; решение 16.11.2026 — только описать). Если запрос поднят
-снова до конца sRelease, контроллер идёт sRelease → sQuiesce напрямую. B при этом открыт только на время
-sQuiesce — 3–5 тактов, если DCache и некогерентные агенты пусты. Удержанные Probe успевают дойти до DCache
-(и должны получить ответ до выхода из sDrain), но новые Probe и стоящий RXSNP переходят во второй сброс:
-для L2 и HN два сброса подряд выглядят как одно удержание суммарной длины. Сторожевой таймер кластера должен
-считать от первого запроса; между запросами полезна пауза, достаточная для разбора очереди снупов.
-
-**Требование к кластеру для KEEP:** сторожевой таймер на длительность сброса (`core_reset_busy`,
-`core_in_reset`); снятие запроса не должно зависеть от транзакции, которой нужен снуп к этому RN (запись
-отладчика через SBA при удержанном `ndmreset` — взаимная блокировка); удержание заведомо короче 28000 тактов,
-если симуляция идёт с assert-ами CoupledL2. Для отладки через SBA при удержанном сбросе — FULL. Таймаута и
-удержания вне сброса (В4, В8) в базовом варианте нет (решение 16.11.2026).
+- **KEEP не лечит ошибки в L1D.** Строки, теги и флаги ошибок переживают сброс, в том числе испорченные. Если
+  причина сброса — ошибка в L1D, нужен сброс тайла или FULL.
+- **Удержанный Probe останавливает снупы.** Probe, предложенный в sDrain … sRelease, ждёт в SourceB, его MSHR
+  занята.
+  - Снуп HN к строке L1D (TRUNK, либо любой с клиентом для SnpUnique\* / SnpCleanInvalid / SnpMakeInvalid\*)
+    занимает MSHR до конца сброса; когда свободных нет, RXSNP встаёт (исчерпание MSHR — вывод, по коду до конца
+    не сверялось).
+  - MSHR предвыборки L2 может выбрать жертвой строку L1D (`Directory.scala:272–287`) и послать rProbe; снуп к этой жертве
+    встаёт в RXSNP (`tl2chi/RXSNP.scala:82–87`), а RXSNP — одна очередь: за ним встают **все** снупы к этому RN.
+  - В RTL-симуляции сработают assert-ы CoupledL2: `STALL_CNT_MAX` = 28000 тактов (`RXSNP.scala:124`) и
+    `VALID_CNT_MAX` = 400000 тактов (`MSHR.scala:1460`).
+- **Что уменьшает окно**: подсказки предвыборки L1 → L2, `l2PfCtrl` и ответы TLB замаскированы с первого такта
+  последовательности — новых предвыборок L2 не создаёт. MSHR, выделенная раньше, может дойти до rProbe уже во
+  время сброса; сигнала «предвыборок в полёте нет» у CoupledL2 нет.
+- **Сбросы подряд** для L2 и HN — одно удержание суммарной длины. Сторожевой таймер считает от первого
+  запроса; между запросами полезна пауза на разбор очереди снупов.
+- **Требование к кластеру:** сторожевой таймер на длительность сброса; снятие запроса не должно зависеть от
+  транзакции, которой нужен снуп к этому RN (запись отладчика через SBA при удержанном `ndmreset` — взаимная
+  блокировка). Для отладки через SBA при удержанном сбросе — FULL.
 
 ### 8.3. FULL
 
-Раздел 7.2. Дополнительно: всё, что ядро записало и не вытеснило из L1D, пропадает (и sbuffer — в обоих
-режимах); после сброса L2 делает лишние Probe к строкам, которых в L1D уже нет (по одному на строку).
+Теряются грязные строки L1D и, в редком случае, **закоммиченная запись другого харта** (7.2 п. 3, BtoT); после
+AcquirePerm с промахом в L2 возможна выдача чужих данных (там же, NtoT). После сброса L2 делает лишние Probe к
+строкам, которых в L1D уже нет.
 
 ---
 
 ## 9. Следствия для проверки
 
-- Конфигурации: `""` = FULL (по умолчанию) и `CFG_KEEP`; SWEEP удалить из моделей, стенда, скриптов, YAML
-  elaboration (`xsnoctop_sweep.yml` → `xsnoctop_full.yml`).
-- Модель L2 для FULL: директория устаревает; табло должно допускать NtoN по строке, которую L2 числит за
-  L1D, и повторный Acquire такой строки. Потеря грязных данных — ожидаемое расхождение, эталон данных
-  сравнивается с копией L2.
-- Новые направленные проверки и мутанты:
+Вход для архитектора тестов; подробный план — `core-reset/verification/TESTPLAN.md`.
 
-  | Функция v6 | Свойство / сценарий | Мутант |
-  |---|---|---|
-  | опережение изоляции ≥ `isoCycles` | `coreReset` ↑ ⇒ `isolate` стоял `isoCycles` тактов; в sIso ни одно сообщение не пересекает гейт | `NO_ISO_LEAD` (isolate и coreReset на одном фронте) |
-  | снятие изоляции после выхода ядра | `isolate` ↓ только при `alive && !feReset` тактом раньше | `ISO_EARLY_DROP` (v5) |
-  | `l1.req` в sIso | store не входит в MainPipe в sIso | `NO_REQ_IN_ISO` |
-  | FULL: ответ гейта только в sReset / sRelease | Probe в sDrain / sIso держится | `ACK_IN_ISO` |
-  | KEEP: freeze с sIso | нет записи массивов, чтения SRAM и `read.valid` meta / error при `freeze` | `LATE_FREEZE`, `NO_READ_FREEZE` |
-  | `hartInReset` с первого такта | P: `hartInReset === busy` | `LATE_HART_IN_RESET` |
-  | `busy` без провала; KEEP: Probe между сбросами подряд | последовательности подряд (sRelease → sQuiesce) | — (cover) |
-  | маска предвыборки с `busy` | `addr_valid` = 0, `l2_pf_master_en` = 0 при `busy` | `PF_MASK_LATE` |
+**Конфигурации:** FULL (по умолчанию) и `CFG_KEEP`. Контроллер один на обе; различаются гейт l1d (`answerProbes`) и
+`DCacheImp` (`keep`).
 
-  Мутанты v5 `NO_EARLY_BLOCK`, `NO_EARLY_QUIET`, `LATE_HOLDB`, `STALE_QUIET`, `NO_MP_WAIT`, `NO_WBQ_WAIT`,
-  `NO_DRAIN`, `NO_FE_WAIT`, `RESET_EARLY` сохраняются; мутанты обхода — удалить.
-- **Опустошение на RTL настоящей DCache** (находка 2 ревью; обязательное требование к архитектуре тестов).
-  В v5 флаги пустоты и блокировки проверялись только на модели `cr_dcache`. В v6 — прогон RTL
-  `DCacheWrapper` + `TLQuiesceGate` (l1d) + `CoreResetCtrl` с моделью L2, в обоих режимах, с направленными
-  случаями: запрос приходит при **промахе AMO** (в том числе LR / SC и AMOCAS в MainPipe и MissQueue), при
-  **CBO** в `cmo_unit`, при **запросе WFI** с неотправленным Acquire, при **Probe в последнем такте
-  sQuiesce** и в первом такте sDrain. Проверяется: `done` и `idle` не поднимаются раньше конца транзакции,
-  после `done` не стартует Release, в точке сброса нет открытых транзакций по счётчикам гейта.
-- **Идентичность при `EnableCoreReset = false`** (находка 7 ревью). Обязательная проверка в `--full`: полный
-  XSNoCTop с `EnableCoreReset = false` на v6 сравнивается с XSNoCTop на 7b16188 (те же YAML и аргументы).
-  Эталон 7b16188 генерируется один раз; в ветке хранится его хеш (по файлам SystemVerilog, после удаления
-  комментариев с путями и номерами строк), а не сам RTL. В `--quick` — то же сравнение на стенде модулей
-  (`DCacheWrapper`, стенд гейтов): быстрый сигнал, идентичности XSTile / XSTileWrap / XSNoCTop он не доказывает.
-- KEEP и SRAM: в модели SRAM DCache — проверка «нет обращения при `freeze`» и «содержимое до и после сброса
-  совпадает»; прогон с `isoCycles` = 1 и 2.
+**Удалить:** цели и сборки ISO2, `ISO_SHORT`; `CoreResetCtrl_keep`; модель, миттер и elaboration `DCacheQuiesceUnit`;
+модель и миттер `TLResetIsolation`, `ISO_MUTANT_NO_ISO`, L3 (заменяет экземпляр гейта TL-UL); P23; S19, K3
+(сигнала `done` нет); T4 (маски `req.valid` нет); `ACK_IN_ISO`, `NO_REQ_IN_ISO`.
 
----
+**Сохранить** (часть — с новыми именами сигналов): P1–P11, P13–P22, P24; S1–S18, S20–S23; T1–T3, T5–T7; I1, I2;
+мутанты `RESET_EARLY`, `NO_EARLY_BLOCK`, `NO_EARLY_QUIET`, `LATE_HOLDB`, `STALE_QUIET`, `NO_DRAIN`, `NO_ISO_LEAD`,
+`ISO_EARLY_DROP`, `NO_FE_WAIT`, `LATE_FREEZE`, `FREEZE_*`, `LATE_HART_IN_RESET`, `BUSY_GAP`, `GATE_MUTANT_*`; `_NO_MQ_WAIT`,
+`_NO_WBQ_WAIT`, `_NO_MP_WAIT`, `_NO_BLOCK` (место внесения — модель DCache); TM1–TM3; K1, K5, K6, K8–K11; L1, L2, L4–L6.
 
-## 10. Варианты (не входят в базовый дизайн; решения 16.11.2026 — не включать)
+**Изменить:** P8N, P12, S5, S13, K7 — в FULL гейт отвечает с sIso; P19, K2 — решение по `quiet && idle`; P7, P20, P22,
+S8, T5 — без `alive`; P21, S9 — опережение ровно один такт; P25, S12, SCEN 8 — сбросы подряд идут sRelease → sReset;
+S18, K4 — блокировка от `busy`; T1–T3 — маски боковых сигналов по `busy`; T6 — порт `l1_reset.keep.reset`.
 
-| № | Вариант | Что закрывает | Цена |
-|---|---|---|---|
-| В1 | FULL: не слать `AcquirePerm` вообще (NtoT и BtoT) — `Mux(full_overwrite && !noPerm, acquirePerm, acquireBlock)` в `MissQueue.scala:265` и `:845`, `noPerm = EnableCoreReset && !CoreResetKeepL1`. **Не включён** (решение 16.11.2026), остаётся вариантом | 7.2 п. 3, оба случая: CoupledL2 вместо MakeUnique шлёт ReadUnique (`tl2chi/MSHR.scala:377–391`) и получает данные с передачей грязной копии (обработка PassDirty по коду не сверялась); после NtoN в L2 действительное прежнее значение (v1), грязная строка вытесняется с WriteBack. Остаётся только потеря собственных записей ядра | ReadUnique с данными на каждый промах полной перезаписи (memset / memcpy); две строки в DCache, CoupledL2 не меняется |
-| В2 | CoupledL2: бит «данные недействительны» в директории после MakeUnique; по NtoN такая строка → INVALID | 7.2 п. 3 без потери производительности | изменение CoupledL2 (чужой код) |
-| В3 | Обход (sweep) v5 | 7.2 п. 1–3 | снят решением пользователя |
-| В4 | KEEP + удержание вне сброса (sHold старого патча): ядро вне сброса, стоит, DCache отвечает на Probe; после снятия запроса — второй короткий сброс | 8.2: Probe ждёт не дольше `rstCycles` + выход | возврат импульсного механизма, убранного в v5 |
-| В5 | CoupledL2: выход «нет MSHR предвыборки»; sDrain ждёт его | остаток 8.2 (rProbe предвыборки) | изменение CoupledL2 |
-| В6 | «Липкий» захват запроса на свободном такте в XSNoCTop | короткий запрос при остановленном такте | логика вне тайла; интегратору без XSNoCTop не помогает |
-| В7 | Отмена запроса до sIso (возврат в sIdle при `!req`) | (b), если нужна отмена | отладчик, снявший `ndmreset` рано, не получит сброса |
-| В8 | Таймаут опустошения с выходом ошибки | 8.1, зависшая L2 / устройство | что делать по таймауту — решает кластер; сбрасывать ядро с открытыми транзакциями нельзя |
-| В9 | `isoCycles`, `rstCycles` в `SoCParameters` / YAML | настройка без правки кода | два параметра; отклонён (в YAML не выносить) |
+**Добавить:**
 
----
-
-## 11. Решения по находкам ревью v5
-
-| Находка | Решение v6 |
-|---|---|
-| (a) major, KEEP: удержанный Probe останавливает все снупы | маска подсказок и `l2_pf_master_en` с `busy`; остаток — ограничение и требование сторожевого таймера (8.2); В4, В5 — варианты |
-| (b) запрос фиксируется; `hartInReset` поздно | фиксация оставлена как семантика запроса сброса; `hartInReset` = `busy` с первого такта (2.4) |
-| (c) ИЛИ до синхронизатора; синхронизатор на остановленном такте | по синхронизатору на источник (XSTile, XSNoCTop), отдельный порт `hart_reset`; протокол «держать до `busy`» (8.1); В6 — вариант |
-| (d) без `EnableCoreReset` RTL не идентичен upstream | `Option` / `if`, без `TLTempNode`: структурная идентичность (5.0); проверка — сравнение полного XSNoCTop с эталоном 7b16188 (9) |
-| (e) `inReset` не подключён; провал `busy` | выход тайла `core_in_reset`; прямой переход sRelease → sQuiesce (2.4) |
-| (f) `l2_pmp_resp`, `l2_pf_en`, `iretire` / `itype` не изолированы; нет лицензии | зажимы в таблице 6.2; заголовок Mulan PSL v2 в двух новых файлах |
-| ревью v5: запись в массивы на фронте `coreReset` (нулевой запас) | запас `isoCycles` тактов (2.3) |
-| ревью v5: теги на сбросе ядра в KEEP | `tagArray` на сбросе тайла, как в a43a292; в v6 добавлен зажим чтения SRAM тегов и данных и `read.valid` meta / error (4.3); `bankedDataArray` остаётся на сбросе ядра |
-
----
-
-## 12. Решения 16.11.2026
-
-Открытых вопросов нет. Ревью дизайна и решения пользователя — `core-reset/review/DESIGN_review_1.md`.
-
-| Вопрос / находка ревью | Решение | Где в документе |
+| Функция | Проверка | Мутант |
 |---|---|---|
-| Q1, находка 1: AcquirePerm в FULL | В1 не включать; описать оба случая — NtoT (чужие данные) и BtoT (потеря записи другого харта, v1 → v0) | 7.2 п. 3, 10 |
-| Q2, находка 3: KEEP и массив данных | на сбросе тайла только meta / error / tag; freeze зажимает запись всех массивов, чтение SRAM тегов и данных и `read.valid` meta / error; `bankedDataArray` — на сбросе ядра | 4.3, 5.8, 6.3 (R5, R6) |
-| Q3, находка 5: `isoCycles` | 1 по умолчанию; для KEEP `require(isoCycles ≤ 2)`; в YAML не выносить | 1.2, 2, 4.3 |
-| Q4, находка 6: порты | набор принят; `core_in_reset` = «сброс установлен»; `reset_vector` стабилен от снятия запроса до `busy` = 0 | 2.4, 5.13, 8.1 |
-| Q5, находка 9: `hartInReset = busy` | принято | 2.4 |
-| Q6: переименования | приняты | 1.3 |
-| Q7: `l2_pf_master_en` = 0 при `busy` | в обоих режимах | 5.13, 8.2 |
-| Q8, находка 4: KEEP, удержание Probe | сторожевой таймер на кластере; окно Probe между сбросами подряд — только описать | 8.2 |
-| Q9, находка 7: идентичность RTL | без `TLTempNode`; полный XSNoCTop против эталона 7b16188 (хеш) в `--full`, стенд модулей в `--quick` | 5.0, 5.13, 9 |
-| Q10, находка 11: питание | ограничение; восстановление — только сбросом тайла | 8.1 |
-| находка 2: опустошение настоящей DCache | RTL-тест `DCacheWrapper` + гейт (AMO-промах, CBO, WFI, Probe в последнем такте sQuiesce) | 9 |
-| находка 8: MSI | оговорка снята: рукопожатие четырёхфазное, MSI до сброса теряются с interrupt file | 6.2, 8.1 |
-| находка 10: место блока freeze | после стр. 1340 | 4.3, 5.8 |
-| находка 12: иголка на запросе | входы запроса — только с выходов триггеров | 2.4, 8.1 |
+| запрос в sRelease не теряется | импульс `req` в один такт в каждом такте sRelease → новый сброс ≥ `rstCycles` | `RELEASE_REQ_LOST` |
+| sQuiesce не зависит от Probe | непрерывный поток SnpOnce; граница времени sQuiesce | `QUIESCE_WAITS_ALL` (выход по `idle`) |
+| инвариант «B закрыт ⇒ запросов A ядра нет» | на входе в sDrain нет открытых Acquire / Get | `NO_MQ_WAIT`, `NO_EARLY_QUIET` |
+| `missIdle` под блокировкой не падает | assert 2.1; RTL-тест DCache | `_NO_BLOCK` |
+| Release завершается при удержанном Probe | Release в sDrain и Probe к той же строке, к тому же набору, при полных MSHR | — (направленный, RTL CoupledL2 желателен) |
+| FULL: в sDrain гейт не отвечает | Probe в sDrain ждёт sIso | `ACK_IN_DRAIN` |
+| блокировка DCache до конца последовательности | нет приёма store / AMO / CMO / промаха при `busy` | `BLOCK_DROPPED_IN_ISO` |
+| BEU | после сброса регистры BEU в исходном состоянии; NMI и прерывание PLIC = 0 при `busy` | `BEU_NOT_RESET`, `BEU_INT_NOT_MASKED` |
+| маски с первого такта | все выходы ядра по 6.2, в том числе `l2_flush_en` = 1 от ядра в sQuiesce | `MASK_BY_ISOLATE` |
+| пробуждение такта | запрос снят сразу после подъёма `busy` при `isWFI` = 1: такт не остановлен до конца | `NO_BUSY_WAKE` |
+| `require` | отрицательная elaboration: KEEP без `EnableCoreReset`; XSTop; TL-L3; FakeDCache | — |
+
+Опустошение проверяется на RTL настоящей DCache (AMO-промах, CBO, WFI с неотправленным Acquire, Probe в последнем
+такте sQuiesce и в первом такте sDrain). Табло L2 в FULL допускает NtoN по строке, которую L2 числит за L1D. Стенды
+elaboration (`verification/elab/`) переводятся на порт `l1_reset` и `new CoreResetCtrl(rstCycles)`.
+
+Эталонные числа регрессии изменятся: новые утверждает пользователь. Эталон идентичности 7b16188 прежний.
+
+---
+
+## 10. Варианты (не входят в дизайн)
+
+| № | Вариант | Что закрывает | Почему не включён |
+|---|---|---|---|
+| В1 | FULL: не слать `AcquirePerm` (`MissQueue.scala:265, 845` — выбор `acquireBlock`) | 7.2 п. 3, оба случая | ReadUnique с данными на каждый промах полной перезаписи; решение 16.11.2026 |
+| В2 | CoupledL2: бит «данные недействительны» после MakeUnique | 7.2 п. 3 без потери скорости | чужой код |
+| В4 | KEEP: ядро вне сброса, стоит, DCache отвечает на Probe; после снятия запроса — второй короткий сброс | 8.2 | второй механизм сброса |
+| В5 | CoupledL2: выход «нет MSHR предвыборки» | остаток 8.2 | чужой код |
+| В8 | таймаут с выходом ошибки | 8.1, незавершённая последовательность | сбрасывать ядро с открытыми транзакциями нельзя; решает кластер |
+
+---
+
+## 11. Места, где возможен отказ сборки
+
+Чтением кода проверено (сборки не было):
+
+- **Типы `gated`.** `NodeHandle`, `TLClientNode`, `TLTempNode`, `TLNameNode` и цепочка `a := b := c` — подтипы
+  `TLOutwardNode` (`rocket-chip/…/diplomacy/Nodes.scala:381–431`, `tilelink/package.scala:11`); перегрузка
+  `:=` от `OutwardNodeHandle` есть и у `NodeHandle` (`:431`), и у `InwardNodeHandle` (`:551`).
+- **Порядок связывания.** `gated("l1d")` связывает `dcache_port := buffer := client` раньше, чем `l1d_logger := …`. Порядок
+  рёбер это меняет только внутри одного узла, а у всех этих узлов по одному ребру; порядок входов
+  `misc_l2_pmu` (l1d, l1i, ptw) прежний.
+- **`beu.module.reset := …`.** `BusErrorUnit.module` — `LazyModuleImp`, то есть обычный `Module` (`LazyModule.scala:393`); неявный
+  сброс подключается при создании, позднее `:=` побеждает. `shouldBeInlined` — лишь аннотация для
+  firtool (`:380`). Прецедент в upstream — `MemBlockInlined`, тоже встраиваемый: `ModuleNode(ptw_to_l2_buffer)` → `mod.reset := …`
+  для дочернего `LazyModule` (`MemBlock.scala:2100–2124`, `ResetGen.scala:61–92`). Оба драйвера — AsyncReset.
+- **`IntAdapterNode`**, `IntOutwardNode` — `rocket-chip/…/interrupts/Nodes.scala:29`, `package.scala:12`; `IntBuffer` в utility устроен так же.
+
+Если всё же откажет:
+
+| Что | Что делать |
+|---|---|
+| I1 / I2 расходятся при `EnableCoreReset = false` | по diff найти ребро; на нём заменить `gated(...)` на `if (EnableCoreReset) <строка с gated> else <строка upstream дословно>`. То же для `recv := …` |
+| `gated` не проходит типизацию | то же `if / else` на этом ребре; сигнатуру не усложнять |
+| elaboration или firtool отвергает сброс BEU (ошибка InferResets) | обернуть BEU: `class BusErrorUnitDomain extends LazyModule` с `beu` внутри и `LazyRawModuleImp`, у которого `childClock := clock`, `childReset := reset` — явные входы; в L2TopInlined `beu` берётся из обёртки при `EnableCoreReset`, иначе — как в upstream. Проверять с `debugOpts.ResetGen` = true и false |
+| срабатывает assert о `missIdle` | не ослаблять: это означает незаблокированный путь в MissQueue. Найти его и добавить в блок 5.8 |
+
+Отступление от остальных пунктов документа — только через координатора.
+
+---
+
+## 12. Решения
+
+| Дата | Решение |
+|---|---|
+| 15.11.2026 | FULL по умолчанию, KEEP параметром; без обхода строк; изоляция раньше сброса; сброс-уровень ≥ 100 тактов; раннее закрытие A некогерентных; точные флаги пустоты |
+| 16.11.2026 | FULL: `AcquirePerm` (NtoT, BtoT) не менять, описать (7.2 п. 3) |
+| 16.11.2026 | KEEP: на сбросе тайла meta / error / tag, `bankedDataArray` — на сбросе ядра; freeze зажимает запись и чтение |
+| 16.11.2026 | `hartInReset` = `busy`; набор портов; `core_in_reset` = «сброс установлен»; `rstCycles` в YAML не выносить |
+| 16.11.2026 | идентичность RTL при `EnableCoreReset = false` — сравнение полного XSNoCTop с эталоном 7b16188 |
+| 16.11.2026 | сторожевой таймер — на кластере; питание — ограничение; входы запроса — с триггеров |
+| 22.12.2026 | BEU сбрасывается с ядром, его прерывания маскируются; частный TIMER не сбрасывать, описать |
+| 22.12.2026 | запрос в sRelease — сразу в sReset; B между сбросами подряд не открывается |
+| 22.12.2026 | выход из sQuiesce — по `missIdle && earlyQuiet`; `DCacheQuiesceUnit` и флаг ProbeQueue удалены |
+| 22.12.2026 | FULL: гейт отвечает NtoN с sIso; режим — параметр гейта, контроллер один |
+| 22.12.2026 | sIso — ровно один такт, `isoCycles` удалён |
+| 22.12.2026 | одна маска выходов ядра по `busy`; трасса и ошибки BEU за время опустошения теряются |
+| 22.12.2026 | один класс адаптера `TLQuiesceGate`; помощник `gated`; один бандл `L1ResetIO` |
+| 22.12.2026 | XSTop, TL-L3, FakeDCache — `require`; `CoreResetKeepL1` без `EnableCoreReset` — `require` |
+| 22.12.2026 | оставлены: разрез моста предвыборки L1 → L2, `core_reset_busy` как источник пробуждения, `isWFI && !w`, прямое `hartIsInReset` = 1 при `busy` |
+
+Полные отчёты — `core-reset/review/DESIGN_review_1.md`, `DESIGN_review_2.md`.
