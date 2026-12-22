@@ -80,7 +80,7 @@ def wfi_red(C, short=False):
     paras = [
         '<b>1. С `WFIClockGate: true` XSNoCTop не собирается — и без сброса ядра.</b> `msip_mux` / `mtip_mux` '
         '(`top/XSNoCTop.scala`, строки 144–155 в %s) читают выход узла `clintIntNode` внутри XSTileWrap; elaboration падает на '
-        'строке 159 (синхронизатор этих сигналов). Сообщение (из прогона на прежней базе, где это строка 158):<br/>'
+        'строке 159 (синхронизатор этих сигналов). Сообщение:<br/>'
         '`ChiselException: Connection between sink (AsyncResetSynchronizerShiftReg_w1_d3_i0_134.io.d: IO[UInt<1>]) and '
         'source (XSTileWrap.clintIntNodeOut[0]: Wire[Bool]) failed @: clintIntNodeOut[0] in XSTileWrap cannot be read '
         'from module AsyncResetSynchronizerShiftReg_w1_d3_i0_134.`' % BASE,

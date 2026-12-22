@@ -63,7 +63,7 @@
 | F4 | «B закрыт ⇒ запросов A ядра нет» | P10, S4, K2 | `NO_MISS_WAIT`, `NO_EARLY_QUIET`, `QUIESCE_MUTANT_NO_MQ_WAIT` |
 | F4 | `missIdle` под блокировкой не падает | assert контроллера; S26, K12 | `QUIESCE_MUTANT_NO_BLOCK`; RTL `WIRE_NO_BLOCK` |
 | F4 | Release завершается, пока Probe удержан | S27, SCEN 6 сл. 9; D16; Q1–Q5 | — (мутанта дизайна нет, раздел 9.4) |
-| F5 | `require` на неподдержанные сочетания | N1–N4 | — (сама проверка отрицательная; положительный контроль) |
+| F5 | `require` на неподдержанные сочетания | N1–N5 | — (сама проверка отрицательная; положительный контроль) |
 | F6 | sIso ровно один такт | P21, S9 | `NO_ISO_LEAD` |
 | F6 | блокировка DCache до конца последовательности | P28, S18, S25; K4; T8 | `BLOCK_DROPPED_IN_ISO`; TM7 |
 | F6 | assert записи массивов работает и во время сброса ядра | E2 (сброс assert-а — `keep.reset`) | — (структурно) |
@@ -591,10 +591,12 @@ XMR); WM2 `NO_REQ_WAKE` — патч `XSTop.sv`: три запроса не бу
 | N2 | `XSTop`, `KunminghuV2Config`, `EnableCoreReset = true` | `EnableCoreReset is supported by XSNoCTop only` |
 | N3 | `XSTile`, `L3CacheParamsOpt` задан (`DefaultConfig`), `EnableCoreReset = true` | `L1 prefetch to a TileLink L3 is not supported` |
 | N4 | `XSTile`, `XSNoCTopConfig` с `dcacheParametersOpt = None`, `EnableCoreReset = true` | `EnableCoreReset needs L2 and a real DCache` |
+| N5 | `XSTile`, `XSNoCTopConfig` с `L2CacheParamsOpt = None`, `EnableCoreReset = true` | `EnableCoreReset needs L2 and a real DCache` |
 
 Скрипт сверяет текст: отказ с другим сообщением — FAIL. Положительный контроль: те же четыре построения с `EnableCoreReset = false`
-(и `CoreResetKeepL1 = false`) — `ACCEPTED`. Если N4 и без сброса ядра не строится (`dcacheParametersOpt = None` в upstream требует других
-настроек), взять `MinimalSimConfig`; если и так нет — записать N4 как непроверяемый и сообщить.
+(и `CoreResetKeepL1 = false`) — `ACCEPTED`. N4 не строится и без сброса ядра
+(22.12.2026: `require(cfg.nMissEntries < cfg.nReleaseEntries)`, `DCacheWrapper.scala:122`, upstream), поэтому до `require` в XSTile дело
+не доходит; ожидается отказ контроля и отрицательного случая на этой строке. Сам `require` XSTile проверяет N5.
 
 ---
 
@@ -660,7 +662,7 @@ Snoop, исполнитель останавливается и сообщает
 |---|---|---|
 | `compile` | `mill xiangshan.compile` | 5 мин |
 | `elab_modules` | `ctrl`, `gates`, `dcache_full`, `dcache_keep`, `ident_dcache`; `rtl/` = закоммиченному | 5 мин |
-| `neg_elab` | N1–N4 и контроль | 5 мин |
+| `neg_elab` | N1–N5 и контроль | 5 мин |
 | `ident_modules` | I1 | 2 мин |
 | `smoke` | SCEN 1 2 3 5 6 7 8 9 10, сид 1, FULL и KEEP — 18 прогонов | 4 мин |
 | `formal_quick` | prove RST16 f, k; `adapters` | 1 мин |
@@ -770,7 +772,7 @@ Snoop, исполнитель останавливается и сообщает
 | 4 | 3.2, 3.3, 5.1, 5.2: модели DCache и L2, стенд, мониторы | `verilator --lint-only`, FULL и KEEP | smoke 18/18; SCEN 9 сл. 6 — полный перебор; SCEN 10 непустой |
 | 5 | 5.3, 5.4: скрипты регрессии | `bash -n`, `py_compile` | `seedsearch` → коммит сидов → регрессия 196 и 313 |
 | 6 | 6: harness DCache, стенд, порты | elaboration `dcache_*`; `--lint-only` | 124 PASS, 63 пойманы; A15–A17 подтверждены K2, K12 |
-| 7 | 8.2, 8.3: E1–E3, `CoreResetNegElab`, YAML | `py_compile`, компиляция | N1–N4 и контроль; новый эталон f2145ad; `elab_noc` off / full / keep, IDENTICAL |
+| 7 | 8.2, 8.3: E1–E3, `CoreResetNegElab`, YAML | `py_compile`, компиляция | N1–N5 и контроль; новый эталон f2145ad; `elab_noc` off / full / keep, IDENTICAL |
 | 8 | 7.1: тест тайла | `--lint-only` на RTL этапа 7 | T1–T8, 13 мутантов пойманы, `SKIPPED` = 0 |
 | 9 | 7.2, 7.3: `beu`, `wfi_wake` | `--lint-only` | B0, B5–B10; копия собрана и удалена, E4, W0–W4; мутанты пойманы |
 | 10 | 9: `cl2_release` | elaboration, `--lint-only` | Q1–Q5, `FAULT_HOLD_C` падает; или остановка по 9.4 |

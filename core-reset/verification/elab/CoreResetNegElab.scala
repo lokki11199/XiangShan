@@ -48,9 +48,10 @@ object CoreResetNegElab {
   }
 
   /** XSTile alone, as XSTop and XSTileWrap build it. */
-  private def tile(config: Parameters, noDCache: Boolean): Unit = {
+  private def tile(config: Parameters, noDCache: Boolean = false, noL2: Boolean = false): Unit = {
     val params0 = config(XSTileKey).head
-    val params = if (noDCache) params0.copy(dcacheParametersOpt = None) else params0
+    val params1 = if (noDCache) params0.copy(dcacheParametersOpt = None) else params0
+    val params = if (noL2) params1.copy(L2CacheParamsOpt = None) else params1
     val p = config.alter((site, here, up) => {
       case XSCoreParamsKey => params
       case PerfCounterOptionsKey => up(PerfCounterOptionsKey).copy(perfDBHartID = params.HartId)
@@ -73,6 +74,8 @@ object CoreResetNegElab {
       tile(config(other.getOrElse("DefaultConfig"), negative, false), noDCache = false)
     case "N4" => // FakeDCache
       tile(config(other.getOrElse("XSNoCTopConfig"), negative, false), noDCache = true)
+    case "N5" => // no L2
+      tile(config(other.getOrElse("XSNoCTopConfig"), negative, false), noL2 = true)
     case _ => sys.error(s"unknown case $name")
   }
 }
