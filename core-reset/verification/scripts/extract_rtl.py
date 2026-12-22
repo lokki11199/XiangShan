@@ -3,12 +3,12 @@
 
 usage: extract_rtl.py <elab_outdir> [rtl_dir]      (rtl_dir default: ../rtl relative to this script)
 
-Writes into rtl_dir:
-  CoreResetCtrl_{full,keep,full_iso2,keep_iso2}.sv   CoreResetCtrl (keepL1 false / true, isoCycles 1 / 2),
-                          module renamed to the file name
-  DCacheQuiesceUnit.sv    the drain unit of the DCache (elaborated alone, quiesce/)
-  TLQuiesceGate.sv, TLQuiesceGate_1.sv, TLResetIsolation.sv  (cut out of gates/CoreResetGatesHarness.sv)
-  TLMonitor_stubs.sv      port-only stubs, only if the cut modules instantiate a TLMonitor*
+Writes into rtl_dir (module renamed to the file name, except CoreResetCtrl):
+  CoreResetCtrl.sv            CoreResetCtrl (ctrl/)
+  TLQuiesceGate_c_full.sv     the gates, cut out of gates/CoreResetGatesHarness.sv: the module of the instance
+  TLQuiesceGate_c_keep.sv     g_c_full (answerProbes), g_c_keep and g_ul (TL-UL, early); found by instance name,
+  TLQuiesceGate_ul.sv         not by the suffix firtool gives the module
+  TLMonitor_stubs.sv          port-only stubs, only if the cut modules instantiate a TLMonitor*
 Every file starts with the firtool macro preamble (everything before the first `module`).
 """
 import os
@@ -73,25 +73,30 @@ def main():
     rtl = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, "..", "rtl")
     os.makedirs(rtl, exist_ok=True)
 
-    for cfg in ("full", "keep", "full_iso2", "keep_iso2"):
-        pre, mods = split_modules(read(os.path.join(elab, "ctrl_" + cfg, "CoreResetCtrl.sv")))
-        body = re.sub(r'^module\s+CoreResetCtrl\b', "module CoreResetCtrl_" + cfg, mods["CoreResetCtrl"], count=1, flags=re.M)
-        write(os.path.join(rtl, "CoreResetCtrl_%s.sv" % cfg), pre + body)
-
-    # DCacheQuiesceUnit: the module of the same name (the target holds nothing else but it, and perhaps XSPerf helpers)
-    pre, mods = split_modules(read(os.path.join(elab, "quiesce", "DCacheQuiesceUnit.sv")))
-    if "DCacheQuiesceUnit" not in mods:
-        raise SystemExit("module DCacheQuiesceUnit not found in quiesce/")
-    write(os.path.join(rtl, "DCacheQuiesceUnit.sv"), pre + mods["DCacheQuiesceUnit"])
+    pre, mods = split_modules(read(os.path.join(elab, "ctrl", "CoreResetCtrl.sv")))
+    if "CoreResetCtrl" not in mods:
+        raise SystemExit("module CoreResetCtrl not found in ctrl/")
+    write(os.path.join(rtl, "CoreResetCtrl.sv"), pre + mods["CoreResetCtrl"])
 
     pre, mods = split_modules(read(os.path.join(elab, "gates", "CoreResetGatesHarness.sv")))
+    harness = mods.get("CoreResetGatesHarness")
+    if harness is None:
+        raise SystemExit("module CoreResetGatesHarness not found")
     stubs = {}
-    for name in ("TLQuiesceGate", "TLQuiesceGate_1", "TLResetIsolation"):
-        if name not in mods:
-            raise SystemExit("module %s not found in the harness file" % name)
-        write(os.path.join(rtl, name + ".sv"), pre + mods[name])
-        for inst in set(re.findall(r'^\s*(TLMonitor\w*)\s+', mods[name], re.M)):
-            stubs[inst] = None
+    used = {}
+    for inst, name in (("g_c_full", "TLQuiesceGate_c_full"), ("g_c_keep", "TLQuiesceGate_c_keep"),
+                       ("g_ul", "TLQuiesceGate_ul")):
+        found = re.findall(r'^\s*(\w+)\s+%s\s*\(' % inst, harness, re.M)
+        if len(found) != 1 or found[0] not in mods:
+            raise SystemExit("instance %s not found in CoreResetGatesHarness" % inst)
+        mod = found[0]
+        if mod in used:
+            raise SystemExit("instances %s and %s share module %s" % (used[mod], inst, mod))
+        used[mod] = inst
+        body = re.sub(r'^module\s+%s\b' % mod, "module " + name, mods[mod], count=1, flags=re.M)
+        write(os.path.join(rtl, name + ".sv"), pre + body)
+        for stub in set(re.findall(r'^\s*(TLMonitor\w*)\s+', mods[mod], re.M)):
+            stubs[stub] = None
     if stubs:
         out = pre
         for inst in sorted(stubs):

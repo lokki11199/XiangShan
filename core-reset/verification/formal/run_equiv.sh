@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Formal equivalence: Chisel RTL (rtl/) vs hand-written models, 8 miters of formal/eq_chisel.sv (TESTPLAN section 3.2).
+# Formal equivalence: Chisel RTL (rtl/) vs hand-written models, 4 miters of formal/eq_chisel.sv (TESTPLAN section 4.4).
 # usage: formal/run_equiv.sh [elab_outdir]     (default /home/user/XiangShan/build/core_reset_elab)
 # For every miter: sby bmc (depth 30, smtbmc/yices) and sby prove (abc pdr). One result line per miter.
 # Exit code = number of miters for which bmc or prove did not end in PASS (0 = all equivalent).
@@ -10,15 +10,17 @@ ELAB=${1:-/home/user/XiangShan/build/core_reset_elab}
 DEPTH=${DEPTH:-30}
 set +u; . "$VER/scripts/env.sh"; set -u
 
+MODS="CoreResetCtrl TLQuiesceGate_c_full TLQuiesceGate_c_keep TLQuiesceGate_ul"
 need_extract=0
-for f in CoreResetCtrl_full CoreResetCtrl_keep CoreResetCtrl_full_iso2 CoreResetCtrl_keep_iso2 TLQuiesceGate TLQuiesceGate_1 TLResetIsolation DCacheQuiesceUnit; do
+for f in $MODS; do
   [ -s "$VER/rtl/$f.sv" ] || need_extract=1
 done
 if [ $need_extract = 1 ]; then
   python3 "$VER/scripts/extract_rtl.py" "$ELAB" "$VER/rtl" || exit 255
 fi
 
-RTL=$(ls "$VER"/rtl/*.sv)
+# only the files of these miters, not whatever else lies in rtl/
+RTL=$(for f in $MODS; do echo "$VER/rtl/$f.sv"; done; ls "$VER"/rtl/TLMonitor_stubs.sv 2>/dev/null)
 cd "$HERE" || exit 255
 
 # run_sby <name> <mode> <top> <chparam-or-empty>; prints "RESULT seconds"
@@ -58,14 +60,10 @@ while IFS='|' read -r name top chp; do
   printf '%-15s bmc%d: %-16s prove: %s\n' "$name" "$DEPTH" "$b" "$p"
   [ $rb -ne 0 ] || [ $rp -ne 0 ] && fails=$((fails + 1))
 done <<LIST
-ctrl_full|eq_ctrl|KEEP 0 -set ISO 1
-ctrl_keep|eq_ctrl|KEEP 1 -set ISO 1
-ctrl_full_iso2|eq_ctrl|KEEP 0 -set ISO 2
-ctrl_keep_iso2|eq_ctrl|KEEP 1 -set ISO 2
-gate_c|eq_gate_c|
+ctrl|eq_ctrl|
+gate_c_full|eq_gate_c|ANSWER 1
+gate_c_keep|eq_gate_c|ANSWER 0
 gate_ul|eq_gate_ul|
-iso|eq_iso|
-quiesce|eq_quiesce|
 LIST
 echo "failed miters: $fails"
 exit $fails

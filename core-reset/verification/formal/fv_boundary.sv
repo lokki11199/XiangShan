@@ -31,7 +31,8 @@
 //   A14 l1_idle -> miss_idle (DESIGN 4.1)
 //   A15 A.valid of L1D, an open Acquire (to the last beat of its response) or CBO -> !miss_idle (K2).
 //       GrantAck not included: it may wait in l1d_to_l2_buffer with an empty MissQueue
-//   A16 busy_q && miss_idle_q && !isolate -> miss_idle (K12, assertion of CoreResetCtrl)
+//   A16 busy_q && miss_idle_q && !isolate_q && !isolate -> miss_idle (K12, assertion of CoreResetCtrl, which masks
+//       the missIdle of the previous cycle by !isolate)
 //   A17 a Release on C or an open Release -> !l1_idle (K2, D15). ProbeAck not included: it may be buffered
 //   A18 (an open Release gets its ReleaseAck whatever channel B does) needs no constraint: D is free of B here
 // Reference trackers below count transactions independently of the gate's own counters: A, D, E on the
@@ -337,7 +338,7 @@ module fv_boundary #(
     // A14..A17: the DCache
     if (core_run && l1_idle) assume(miss_idle);
     if (core_run && (c_a_v || r_acq != 3'd0)) assume(!miss_idle);
-    if (!rst && busy_q && miss_idle_q && !isolate) assume(miss_idle);
+    if (!rst && busy_q && miss_idle_q && !isolate_q && !isolate) assume(miss_idle);
     if (core_run && ((c_c_v && (c_c_op == 3'd6 || c_c_op == 3'd7)) || r_rel != 3'd0)) assume(!l1_idle);
   end
   // TileLink 4.1 lets a sender retract a beat that was not accepted, so there is NO stability assumption on any

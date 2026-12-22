@@ -6,10 +6,11 @@
 //                 Probe -> ProbeAck(Data), Get / PutFull -> AccessAck(Data).
 //                 - the transactions open when the procedure starts are marked "pre";
 //                 - at the reset point no transaction may be open (the pre ones must be complete);
-//                 - nothing crosses the boundary in sIso / sReset / sRelease, no Probe crosses in sDrain and sIso;
+//                 - nothing crosses the boundary in sIso / sReset / sRelease; no Probe crosses in sDrain, none
+//                   reaches the core in sIso (with FULL the gate takes it there);
 //                 - no new request of a non-coherent agent after the start of the sequence (early block), and
 //                   none of them is open when sDrain starts;
-//                 - no Release starts after the DCache has reported its drain (l1.done);
+//                 - no Release starts once the core is isolated (one may still start in sDrain);
 //                 - every response matches an open request (no stale or duplicated response);
 //                 - no transaction stays open longer than HANG cycles;
 //                 - with FULL the gate answers Probes while the core is in reset: such a Probe and its
@@ -41,7 +42,6 @@ module cr_txmon #(parameter int HANG = 8000) (
   input  logic clk, rst,
   input  logic start,                    // the controller leaves sIdle at this edge
   input  logic in_quiesce, in_drain, in_iso, in_reset, in_release,
-  input  logic l1_done,
   input  logic b_gate, c_gate,           // this B beat is taken by the gate / this C beat comes from the gate
   // L2 side of the DCache gate (TL-C)
   input  logic a_v, a_r, input logic [2:0] a_op, input logic [3:0] a_src,
@@ -131,8 +131,9 @@ module cr_txmon #(parameter int HANG = 8000) (
       if ((in_iso || in_reset || in_release) && (fa || fb || fc || fd || fe || fua || fud))
         err($sformatf("TileLink beat between XSCore and L2 in %s (a%0d b%0d c%0d d%0d e%0d ua%0d ud%0d)",
             in_iso ? "sIso" : in_reset ? "sReset" : "sRelease", fa, fb, fc, fd, fe, fua, fud));
-      // ---- sDrain and sIso: channel B is closed from the first cycle, no Probe crosses the gate
-      if ((in_drain || in_iso) && (fb || fbg)) err("a Probe crosses the gate in sDrain / sIso");
+      // ---- channel B is closed from the first cycle of sDrain; in sIso only the gate itself may take a Probe
+      if (in_drain && (fb || fbg)) err("a Probe crosses the gate in sDrain");
+      if (in_iso && fb) err("a Probe reaches the core in sIso");
       // ---- the non-coherent agents: no new request once the sequence has started (channel A closed from
       // the first cycle of sFlush), none open when sDrain starts (a Get may wait for a Probe of L1D)
       if (in_proc && fua && ul[ua_src] == NONE) err($sformatf("new request of a non-coherent agent (source %0d) after the start of the sequence", ua_src));
@@ -174,7 +175,7 @@ module cr_txmon #(parameter int HANG = 8000) (
         case (c_op)
           3'd6, 3'd7: begin
             if (rel[c_src] == NONE) begin
-              if (l1_done || in_drain || in_iso || in_reset || in_release) err("a Release starts after the DCache reported its drain (l1.done)");
+              if (in_iso || in_reset || in_release) err("a Release starts while the core is isolated");
               rel_pre[c_src] = 1'b0; rel_t[c_src] = cyc; started(1);
               rel[c_src] = (c_op == 3'd7) ? REL_MID : REL_WAIT;
             end else if (rel[c_src] == REL_MID && c_op == 3'd7) rel[c_src] = REL_WAIT;
@@ -266,7 +267,7 @@ module cr_probe_sb #(parameter int MAX_WAIT = 200, parameter bit WAIT_IN_RESET =
   input  logic c_v, c_r, input logic [2:0] c_op, input logic [2:0] c_param, input logic [3:0] c_addr, input logic [31:0] c_data,
   input  logic a_fire, input logic [3:0] a_addr,
   // core side
-  input  logic cb_v, input logic cb_r, input logic core_rst, input logic dc_alive,
+  input  logic cb_v, input logic cb_r, input logic core_rst,
   // state
   input  logic [1:0] dir [16], input logic [31:0] mem [16], input logic [31:0] golden [16],
   input  logic [1:0] l1 [16],                      // DCache state of every line: 0 N 1 B 2 T 3 dirty
@@ -316,9 +317,9 @@ module cr_probe_sb #(parameter int MAX_WAIT = 200, parameter bit WAIT_IN_RESET =
         if (int'(cyc - offer_t) > n_held_max) n_held_max = int'(cyc - offer_t);
         if (waited > n_wait_out_max) n_wait_out_max = waited;
       end
-      // core side: never offered while the DCache is in reset or not alive
-      if (cb_v && (core_rst || !dc_alive)) begin
-        n_core_offer_bad++; err("Probe offered to the DCache while it is in reset / not alive");
+      // core side: never offered while the core is in reset or isolated
+      if (cb_v && (core_rst || in_iso || in_reset || in_release)) begin
+        n_core_offer_bad++; err("Probe offered to the DCache while it is in reset / isolated");
       end
       // reset point: remember which lines L1D keeps
       if (rp) for (int i = 0; i < 16; i++) kept[i] = rp_keep ? l1[i] : 2'd0;

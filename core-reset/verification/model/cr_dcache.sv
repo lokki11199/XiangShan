@@ -1,9 +1,8 @@
 // ============================================================================
 // cr_dcache: behavioral model of the L1 DCache for the XSCore-only reset (v6): TL-C client with
 //   MissQueue (1 entry), WritebackQueue (2 Release entries + the ProbeAck slot pa), ProbeQueue (entry pq_v and
-//   the register in front of MainPipe pq_sel), MainPipe with three stages s1..s3 and DCacheQuiesceUnit
-//   (QuiesceUnit.scala, model cr_quiesce). Random loads/stores, golden memory updated where a store is applied
-//   (MainPipe s3, or the refill of a store miss).
+//   the register in front of MainPipe pq_sel) and MainPipe with three stages s1..s3. Random loads/stores, golden
+//   memory updated where a store is applied (MainPipe s3, or the refill of a store miss).
 //   MainPipe: probes (K_PROBE) and stores (K_STORE). A request enters s1 only if no request of the same set is in
 //     s1..s3 (set-conflict check), moves one stage per cycle and is applied in s3, after a data-write delay dw of
 //     0..2 cycles (0..6 with slow). In s3:
@@ -11,11 +10,11 @@
 //       K_STORE : hit T/D -> write; hit B -> BtoT upgrade through the MissQueue; miss -> AcquireBlock /
 //                 AcquirePerm (full-line store) with a victim, if the MissQueue and the victim allow; else replay
 //   There is NO walk over the lines (v6): the drain only waits for the transactions to end.
-//   Exact emptiness flags, the same four as DCacheQuiesceUnit in the RTL:
-//     mq_empty  MissQueue empty            wb_empty WritebackQueue (Releases, ProbeAck slot, beat in transfer)
-//     mp_empty  nothing in s1..s3          pq_empty no Probe in the ProbeQueue or in front of MainPipe
-//   quiesce unit (cr_quiesce): sIdle -req-> sDrain -idle-> sDone; block = not sIdle: no new store, atomic, CMO or
-//     miss; loads that hit and Probes go on.
+//   Core-only reset (L1ResetIO of DCacheImp):
+//     block      no new store, AMO, CMO or miss (of a load too); load hits and Probes go on. Combinational.
+//     miss_idle  MissQueue empty
+//     idle       MissQueue empty, WritebackQueue empty (Releases, ProbeAck slot, beat in transfer), MainPipe empty
+//   (no ProbeQueue flag: the gate counts the Probes). busy_true is the real state, ProbeQueue included.
 //   KEEP = 1 (CoreResetKeepL1): the coherence meta (st) is on the tile reset (meta_rst), tags/data are never
 //   reset (SRAMs, accesses masked by freeze): L1D keeps its lines. KEEP = 0 (FULL): meta and tags on the core
 //   reset (the tag array initialisation counter clears the tags), L1D is empty after the reset.
@@ -28,7 +27,8 @@
 //   every enable of its arrays is random (GARBAGE); the isolation on the tile side must keep it from L2, and
 //   freeze (which must stand a cycle before the reset: freeze && freeze_q) from the arrays that survive.
 // Simplified TileLink: see cr_env_models.sv.
-// Mutants: QUIESCE_MUTANT_NO_BLOCK, QUIESCE_MUTANT_NO_WBQ_WAIT / _NO_MP_WAIT / _NO_MQ_WAIT (in cr_quiesce),
+// evict_v (directed tests only): a voluntary Release of the line evict_addr, as a victim is released.
+// Mutants: QUIESCE_MUTANT_NO_BLOCK, QUIESCE_MUTANT_NO_WBQ_WAIT / _NO_MP_WAIT / _NO_MQ_WAIT,
 //   META_MUTANT_CORE_RESET, NOKEEP_MUTANT_META_KEPT, FREEZE_MUTANT_NO_SRAM_MASK (writes not masked),
 //   FREEZE_MUTANT_NO_READ_MASK (reads not masked), TAG_MUTANT_CORE_RESET (KEEP: the tag array is cleared on the
 //   core reset, the meta keeps the lines).
@@ -38,8 +38,8 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
   input  logic meta_rst,                 // tile reset: coherence meta array (L1CohMetaArray)
   input  logic traffic_en,               // core is executing (random loads/stores)
   input  logic slow,                     // the ProbeQueue is sometimes not ready, long data-write delays
-  input  logic quiesce_req, input logic freeze, output logic quiesce_done, output logic quiesce_idle,
-  output logic alive,                    // control logic out of reset
+  input  logic block, input logic freeze, output logic miss_idle, output logic idle,
+  input  logic evict_v, input logic [3:0] evict_addr, output logic evict_ack,   // directed tests: voluntary Release
   output logic busy_true,                // the real state: some part of the control logic is not empty (tb only)
   output logic arr_access,               // an array enable gets through the clamp in this cycle (tb: S15)
   output logic ev_store, ev_miss,        // a store enters MainPipe / a miss is allocated in this cycle (tb: S18)
@@ -74,7 +74,7 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
 `endif
 
   // outputs as computed by the (running) DCache; the ports carry them, or garbage right after the reset
-  logic a_valid_i, b_ready_i, c_valid_i, d_ready_i, e_valid_i, quiesce_done_i, quiesce_idle_i, alive_i;
+  logic a_valid_i, b_ready_i, c_valid_i, d_ready_i, e_valid_i, miss_idle_i, idle_i;
   logic [2:0] a_op_i, c_op_i, c_param_i; logic [1:0] a_param_i; logic [3:0] a_src_i, a_addr_i, c_src_i, c_addr_i, e_sink_i;
   logic [31:0] a_data_i, c_data_i;
   logic [1:0]  st  [NS][NW];
@@ -94,10 +94,11 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
   logic mv [4]; logic [1:0] mk [4]; logic [3:0] ma [4]; logic [31:0] mval [4]; logic [1:0] mcap [4]; logic [WB-1:0] mw [4];
   logic mperm [4];
   int dw;                                   // data-write delay of the request in s3
-  // quiesce unit
-  logic q_block, q_done, q_idle, q_alive;
-  wire block = q_block;
-  assign quiesce_done_i = q_done;
+`ifdef QUIESCE_MUTANT_NO_BLOCK
+  wire blk = 1'b0;                          // mutant: the DCache is not blocked
+`else
+  wire blk = block;
+`endif
   // C channel: second beat of a data message
   logic c_busy, c_isprobe; int c_wbi;
   logic [2:0] cl_param; logic [3:0] cl_addr, cl_src; logic [31:0] cl_data;
@@ -143,15 +144,26 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
     return 1'b0;
   endfunction
 
-  // ---------------- emptiness flags (DCacheQuiesceUnit) ----------------
+  // ---------------- emptiness flags (L1ResetIO) ----------------
+`ifdef QUIESCE_MUTANT_NO_MQ_WAIT
+  wire mq_empty = 1'b1;                     // mutant: the MissQueue is not looked at (both outputs)
+`else
   wire mq_empty = !mq_v;
+`endif
+`ifdef QUIESCE_MUTANT_NO_WBQ_WAIT
+  wire wb_empty = 1'b1;                     // mutant: the term of the WritebackQueue is missing in idle
+`else
   wire wb_empty = !wb_v[0] && !wb_v[1] && !pa_v && !c_busy;
+`endif
+`ifdef QUIESCE_MUTANT_NO_MP_WAIT
+  wire mp_empty = 1'b1;                     // mutant: the term of MainPipe is missing in idle
+`else
   wire mp_empty = !mv[1] && !mv[2] && !mv[3];
-  wire pq_empty = !pq_v && !pq_sel;
-  cr_quiesce u_q (.clk, .rst, .req(quiesce_req), .mq_empty, .wbq_empty(wb_empty), .mp_empty, .pq_empty,
-                  .block(q_block), .done(q_done), .idle(q_idle), .alive(q_alive));
-  assign quiesce_idle_i = q_idle;
-  assign busy_true = !(mq_empty && wb_empty && mp_empty && pq_empty);
+`endif
+  assign miss_idle_i = mq_empty;
+  assign idle_i = mq_empty && wb_empty && mp_empty;
+  // the real state, independent of the flags (checkers only)
+  assign busy_true = mq_v || wb_v[0] || wb_v[1] || pa_v || c_busy || mv[1] || mv[2] || mv[3] || pq_v || pq_sel;
 
   // ---------------- C channel: second beat, then the ProbeAck slot, then Releases ----------------
   int wb_sel;
@@ -198,9 +210,8 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
   assign c_addr = garb ? gr[29:26] : c_addr_i; assign c_data = garb ? ~gr2 : c_data_i;
   assign d_ready = garb ? gr[30] : d_ready_i;
   assign e_valid = garb ? gr[31] : e_valid_i;  assign e_sink = garb ? gr2[3:0] : e_sink_i;
-  assign quiesce_done = garb ? gr2[4] : quiesce_done_i;
-  assign quiesce_idle = garb ? gr2[6] : quiesce_idle_i;
-  assign alive = garb ? gr2[5] : alive_i;
+  assign miss_idle = garb ? gr2[4] : miss_idle_i;
+  assign idle = garb ? gr2[6] : idle_i;
 
   logic [31:0] rnd; always_ff @(posedge clk) rnd <= $urandom;
 
@@ -220,13 +231,14 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
   wire s1_free = !mv[1] || s1_move;
   // s0 arbitration: Probe > store; the set must not be in MainPipe
   wire pq_go = pq_sel && s1_free && !mp_set_busy(pq_addr[SB-1:0], 0) && !wb_conflict(pq_addr);
-`ifdef QUIESCE_MUTANT_NO_BLOCK
-  wire st_try = traffic_en && rnd[1:0] == 2'b00 && rnd[8] && (!block || rnd[10]);   // mutant: stores keep coming in the drain
-`else
-  wire st_try = traffic_en && !block && rnd[1:0] == 2'b00 && rnd[8];
-`endif
+  wire st_try = traffic_en && !blk && rnd[1:0] == 2'b00 && rnd[8];
   wire [3:0] st_addr = rnd[7:4];
   wire st_go = st_try && !pq_go && s1_free && !mp_set_busy(st_addr[SB-1:0], 0);
+  // directed tests: the line is released as a victim would be (only between other transactions of the line)
+  wire ev_go = evict_v && !rst && find_way(evict_addr) >= 0 && wb_free() >= 0 && !wb_conflict(evict_addr) &&
+               !mp_set_busy(evict_addr[SB-1:0], 0) && !(mq_v && mq_addr == evict_addr) && !(pq_v && pq_addr == evict_addr) &&
+               !ld_try && !st_go && !pq_go;
+  assign evict_ack = ev_go;
   // ---- array accesses (six enables, see the header): raw requests, the clamp, the registered write stage
   logic ev_miss_r, ev_store_r, wr_q, freeze_q; int nlc = 0, ngm = 0;
   assign ev_miss = ev_miss_r; assign ev_store = ev_store_r;
@@ -354,12 +366,12 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
               gold_we <= 1'b1; gold_addr <= a3; gold_data <= mval[3]; n_ops <= n_ops + 1;
             end else if (w >= 0) begin
               // BtoT upgrade: the B copy stays valid until the refill (a Probe meanwhile is answered BtoN);
-              // a miss request from MainPipe is blocked by quiesceBlock (DCacheImp: missQueue.io.req.valid := false)
-              if (!mq_v && !block && !wb_conflict(a3)) begin
+              // a miss request from MainPipe is blocked under block (DCacheImp: missQueue.io.req.valid := false)
+              if (!mq_v && !blk && !wb_conflict(a3)) begin
                 mq_v <= 1'b1; mq_sent <= 1'b0; mq_addr <= a3; mq_store <= 1'b1; mq_val <= mval[3]; mq_way <= WB'(w);
                 mq_grow <= 2'd2; mq_perm <= 1'b0; ev_miss_r <= 1'b1;
               end
-            end else if (!mq_v && !block && !wb_conflict(a3)) begin
+            end else if (!mq_v && !blk && !wb_conflict(a3)) begin
               automatic int vw;
               if (can_alloc(a3, int'(rnd[12 +: WB]), 3, vw)) begin
                 if (st[a3[1:0]][vw] != N) begin
@@ -378,6 +390,13 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
           end
           default: ;
         endcase
+      end
+      if (ev_go) begin
+        automatic int w = find_way(evict_addr); automatic int f = wb_free();
+        wb_v[f] <= 1'b1; wb_sent[f] <= 1'b0; wb_addr[f] <= evict_addr;
+        wb_hasd[f] <= st[evict_addr[1:0]][w] == D; wb_data[f] <= dat[evict_addr[1:0]][w];
+        wb_param[f] <= (st[evict_addr[1:0]][w] == B) ? 3'd2 : 3'd1;
+        st[evict_addr[1:0]][w] <= N;
       end
       // ---- MainPipe stage moves and s0
       if (s2_move) begin
@@ -403,7 +422,7 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
         automatic int w = find_way(addr);
         if (w >= 0 && !mp_set_busy(addr[1:0], 0) && !(pq_v && pq_addr == addr)) begin
           n_ops <= n_ops + 1; ld_v <= 1'b1; ld_addr <= addr; ld_data <= dat[addr[1:0]][w];
-        end else if (w < 0 && !block && !wr_clamped && !mq_v && !wb_conflict(addr) && !(pq_v && pq_addr == addr) &&
+        end else if (w < 0 && !blk && !wr_clamped && !mq_v && !wb_conflict(addr) && !(pq_v && pq_addr == addr) &&
                    !mp_set_busy(addr[1:0], 0) && !(s3_go && mk[3] == K_STORE)) begin
           automatic int vw;
           if (can_alloc(addr, int'(rnd[12 +: WB]), 0, vw)) begin
@@ -423,8 +442,6 @@ module cr_dcache #(parameter int NS = 4, parameter int NW = 2, parameter bit KEE
     end
   end
 
-  // DCacheQuiesceUnit.alive: 0 while the control logic is in reset, 1 from the first cycle after it
-  assign alive_i = q_alive;
   // the arrays that survive the core reset must not change while frozen (reset asserted / released)
   logic [1:0] st_q [NS][NW]; logic frz_q;
   always_ff @(posedge clk) begin

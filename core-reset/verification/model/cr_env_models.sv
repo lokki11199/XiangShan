@@ -1,6 +1,6 @@
 // ============================================================================
 // Behavioral models of the environment for the XSCore-only reset (L2 keeps running), v6.
-//   (cr_beat, cr_gate, cr_iso, cr_ctrl: cr_ctl_models.sv; cr_dcache, cr_buf1: cr_dcache.sv)
+//   (cr_beat, cr_gate, cr_ctrl, cr_tile_wire: cr_ctl_models.sv; cr_dcache, cr_buf1: cr_dcache.sv)
 //   cr_ulclient  : uncached client (ICache/PTW/Uncache stand-in): Get / 2-beat PutFull
 //   cr_ulmgr     : uncached manager inside the core (ICache control registers), random outputs in reset
 //   cr_ulbuf     : one-entry A and D buffers of the tile (TLBuffer in the MMIO crossbar of L2Top)
@@ -11,6 +11,13 @@
 //                  marked `stale` (L1D is reset and holds nothing, DESIGN 7.2 p. 2). A stale line is served as
 //                  CoupledL2 serves it: an Acquire of it is a legal re-acquire (counted), a ProbeAck NtoN for it
 //                  is legal (counted), a GrantData of poisoned data is a counter (7.2 p. 3, NtoT case), not an error.
+//                  Up to NPRB = 4 Probes of different lines may be open (one at a time unless storm). A block has at
+//                  most one; an Acquire and a Get of a line wait for the Probe of that line (CoupledL2).
+//                  With probability 1/4 an Acquire is answered only after the ProbeAck of a Probe of ANOTHER line
+//                  of L1D (eviction and aliases in CoupledL2): closing B with a request on A outstanding hangs.
+//                  storm: Probes toT / toB of L1D lines without pause, channel C ready in 1 of 8 cycles.
+//                  A Release is always accepted, also while a Probe of its line is offered and not taken; its
+//                  ReleaseAck follows within REL_MAX cycles (rel_under_probe counters).
 // Simplified TileLink: line address 4 bits, data 32 bits, data messages are 2 beats.
 //   A opcodes: 0 PutFull(2 beats) 4 Get 6 AcquireBlock 7 AcquirePerm   param(grow): 0 NtoB 1 NtoT 2 BtoT
 //   B opcode : Probe                                      param(cap) : 0 toT 1 toB 2 toN
@@ -147,10 +154,12 @@ endmodule
 
 
 // ---------------------------------------------------------------------------
-module cr_l2 #(parameter bit KEEP = 1) (
+module cr_l2 #(parameter bit KEEP = 1, parameter int NPRB = 4, parameter int REL_MAX = 64) (
   input  logic clk, rst,
   input  logic rp_full,                // reset point of a core reset with FULL: the directory goes stale (ignored with KEEP)
   input  logic snoop_en,               // HN snoops to the tile
+  input  logic storm,                  // a stream of Probes toT / toB, C ready rarely
+  input  int   rel_dly_ovr,            // directed test: delay of every ReleaseAck (0: as usual)
   input  logic slow,                   // long and random latencies, ready stalls, gaps between beats
   // forced snoop (directed tests): a Probe of this line as soon as possible
   input  logic fsnp_v, input logic [3:0] fsnp_addr, input logic [1:0] fsnp_param,
@@ -179,16 +188,21 @@ module cr_l2 #(parameter bit KEEP = 1) (
   output logic        busy_core, output int n_snoop_l2only, output int n_probe, output int n_perm, output int n_spur,
   output int          n_get_probe,       // Gets of the UL port that waited for a Probe toB of L1D
   output logic [15:0] stale_o, output logic [15:0] poison_o,   // FULL: directory entries of lines L1D lost; AcquirePerm poison
-  output int          n_reacq_stale, n_nton_stale, n_foreign_grant
+  output int          n_reacq_stale, n_nton_stale, n_foreign_grant,
+  output logic        prb_any,         // a Probe is open (offered or sent)
+  output int          n_prb_sent,      // Probes accepted and not yet answered
+  output int          n_rel_same, n_rel_other   // ReleaseAck of a Release during which a Probe was offered, not taken
 );
   localparam logic [1:0] N = 2'd0, B = 2'd1, T = 2'd2;
   // acquire handling (one at a time)
   logic acq_v, acq_perm; logic [3:0] acq_addr; logic [1:0] acq_grow; logic [3:0] acq_src;
   logic gnt_send, gnt_beat, gnt_wait_e; logic [1:0] gnt_cap; int gnt_delay, gnt_gap;
-  // probe
-  logic prb_v, prb_sent; logic [3:0] prb_addr; logic [1:0] prb_param;
+  // probes: at most one of them is offered and not yet accepted, so channel B stays stable
+  logic prb_v [NPRB]; logic prb_sent [NPRB]; logic [3:0] prb_addr [NPRB]; logic [1:0] prb_param [NPRB];
+  // the Probe of another line an Acquire waits for
+  logic acq_dep; logic [3:0] acq_dep_addr;
   // release acks
-  logic ra_v [4]; logic [3:0] ra_src [4]; int ra_dly [4];
+  logic ra_v [4]; logic [3:0] ra_src [4]; int ra_dly [4]; int ra_age [4]; logic [3:0] ra_addr [4]; logic ra_same [4]; logic ra_other [4];
   logic c_beat; logic [31:0] c_d0;
   // UL responder
   logic ul_v [2]; logic [2:0] ul_op [2]; int ul_dly [2]; logic [31:0] ul_dat [2]; logic ula_beat; logic uld_beat; int ul_cur;
@@ -206,9 +220,38 @@ module cr_l2 #(parameter bit KEEP = 1) (
     if (rst) c_burst <= 0;
     else if (c_burst > 0) c_burst <= c_burst - 1;
     else if (slow && stl[13:8] == 6'd0) c_burst <= $urandom_range(20, 60);
-  assign c_ready = !slow || (stl[3:2] != 2'b00 && c_burst == 0);
+  assign c_ready = storm ? (stl[22:20] == 3'd0) : (!slow || (stl[3:2] != 2'b00 && c_burst == 0));
   assign e_ready = !slow || stl[5:4] != 2'b00;
-  assign b_valid = prb_v && !prb_sent; assign b_param = prb_param; assign b_addr = prb_addr;
+  logic unsent_v; int unsent_i; int free_i;
+  logic prb_none;
+  always_comb begin
+    unsent_v = 1'b0; unsent_i = 0; free_i = -1; prb_none = 1'b1; n_prb_sent = 0;
+    for (int i = NPRB - 1; i >= 0; i--) begin
+      if (prb_v[i]) prb_none = 1'b0; else free_i = i;
+      if (prb_v[i] && !prb_sent[i]) begin unsent_v = 1'b1; unsent_i = i; end
+      if (prb_v[i] && prb_sent[i]) n_prb_sent++;
+    end
+  end
+  assign prb_any = !prb_none;
+  assign b_valid = unsent_v; assign b_param = prb_param[unsent_i]; assign b_addr = prb_addr[unsent_i];
+  function automatic logic prb_on(input logic [3:0] a);
+    for (int i = 0; i < NPRB; i++) if (prb_v[i] && prb_addr[i] == a) return 1'b1;
+    return 1'b0;
+  endfunction
+  function automatic logic prb_sent_on(input logic [3:0] a);
+    for (int i = 0; i < NPRB; i++) if (prb_v[i] && prb_sent[i] && prb_addr[i] == a) return 1'b1;
+    return 1'b0;
+  endfunction
+  // a new Probe may be issued: nothing unsent; without storm one at a time
+  wire prb_can = !unsent_v && free_i >= 0 && (storm || prb_none);
+  // a line of L1D other than skip that no Probe is open on (random start); -1: none
+  function automatic int pick_probe_line(input int off, input logic has_skip, input logic [3:0] skip);
+    for (int k = 0; k < 16; k++) begin
+      automatic logic [3:0] a = 4'(k + off);
+      if (dir[a] != N && !(has_skip && a == skip) && !prb_on(a)) return int'(a);
+    end
+    return -1;
+  endfunction
 
   // D arbitration: an ongoing GrantData continues (nothing else in between its beats, maybe a gap);
   // else ReleaseAck; else Grant
@@ -252,14 +295,15 @@ module cr_l2 #(parameter bit KEEP = 1) (
   // separate flag, not a data pattern: random store data may look like any pattern
   logic [15:0] poison; logic [15:0] stale;
   assign stale_o = stale; assign poison_o = poison;
-  assign busy_core = acq_v || (prb_v && prb_sent) || ra_v[0] || ra_v[1] || ra_v[2] || ra_v[3] || ul_v[0] || ul_v[1] || c_beat || ula_beat;
+  assign busy_core = acq_v || n_prb_sent != 0 || ra_v[0] || ra_v[1] || ra_v[2] || ra_v[3] || ul_v[0] || ul_v[1] || c_beat || ula_beat;
 
   always_ff @(posedge clk) begin
     if (rst) begin
       for (int i = 0; i < 16; i++) begin dir[i] <= N; mem[i] <= 32'h1000 + i; end
       poison <= '0; stale <= '0; n_reacq_stale <= 0; n_nton_stale <= 0; n_foreign_grant <= 0;
       acq_v <= 1'b0; acq_perm <= 1'b0; gnt_send <= 1'b0; gnt_beat <= 1'b0; gnt_wait_e <= 1'b0; gnt_delay <= 0; n_perm <= 0;
-      prb_v <= 1'b0; prb_sent <= 1'b0;
+      for (int i = 0; i < NPRB; i++) begin prb_v[i] <= 1'b0; prb_sent[i] <= 1'b0; end
+      acq_dep <= 1'b0; n_rel_same <= 0; n_rel_other <= 0;
       for (int i = 0; i < 4; i++) ra_v[i] <= 1'b0;
       c_beat <= 1'b0; ul_v[0] <= 1'b0; ul_v[1] <= 1'b0; ula_beat <= 1'b0; uld_beat <= 1'b0;
       n_snoop_l2only <= 0; n_probe <= 0; n_spur <= 0; fsnp_ack <= 1'b0; fsnp_l2only <= 1'b0; gnt_gap <= 0; uld_gap <= 0;
@@ -270,6 +314,11 @@ module cr_l2 #(parameter bit KEEP = 1) (
       if (gnt_gap > 0) gnt_gap <= gnt_gap - 1;
       if (uld_gap > 0) uld_gap <= uld_gap - 1;
       for (int i = 0; i < 4; i++) if (ra_v[i] && ra_dly[i] > 0) ra_dly[i] <= ra_dly[i] - 1;
+      for (int i = 0; i < 4; i++) if (ra_v[i]) begin
+        ra_age[i] <= ra_age[i] + 1;
+        if (ra_age[i] == REL_MAX) $error("[%0t] L2: ReleaseAck of line %0d not sent within %0d cycles", $time, ra_addr[i], REL_MAX);
+        if (unsent_v && !b_ready) begin if (b_addr == ra_addr[i]) ra_same[i] <= 1'b1; else ra_other[i] <= 1'b1; end
+      end
       for (int i = 0; i < 2; i++) if (ul_v[i] && ul_dly[i] > 0 && !ul_np[i]) ul_dly[i] <= ul_dly[i] - 1;
       if (gnt_delay > 0) gnt_delay <= gnt_delay - 1;
       // ---- A: acquire
@@ -279,13 +328,17 @@ module cr_l2 #(parameter bit KEEP = 1) (
         // (an Acquire may overtake the ProbeAck of the same line, which is still in the L1D buffer of channel C:
         // CoupledL2 accepts that; the directory is updated by the ProbeAck)
         if (dir[a_addr] != N && !stale[a_addr] && !(a_op == 3'd6 && a_param == 2'd2 && dir[a_addr] == B) &&
-            !(prb_v && prb_sent && prb_addr == a_addr))
+            !prb_sent_on(a_addr))
           $error("[%0t] L2: Acquire (op %0d grow %0d) of line %0d that the client already holds (%0d): it lost the line?", $time, a_op, a_param, a_addr, dir[a_addr]);
         if (stale[a_addr]) n_reacq_stale <= n_reacq_stale + 1;   // the entry stays stale until the grant rewrites it (or a ProbeAck NtoN)   // served as a hit (DESIGN 7.2 p. 2)
         acq_v <= 1'b1; acq_perm <= a_op == 3'd7; acq_addr <= a_addr; acq_grow <= a_param; acq_src <= a_src; gnt_send <= 1'b0; gnt_wait_e <= 1'b0;
+        if (rnd[17:16] == 2'd0) begin
+          automatic int dl = pick_probe_line(int'(rnd[21:18]), 1'b1, a_addr);
+          if (dl >= 0) begin acq_dep <= 1'b1; acq_dep_addr <= 4'(dl); end
+        end
       end
       // start the grant once no probe is outstanding on that line
-      if (acq_v && !gnt_send && !gnt_wait_e && !(prb_v && prb_addr == acq_addr)) begin
+      if (acq_v && !gnt_send && !gnt_wait_e && !acq_dep && !prb_on(acq_addr)) begin
         gnt_send <= 1'b1; gnt_beat <= 1'b0; gnt_delay <= slow ? $urandom_range(0, 40) : $urandom_range(0, 6);
         // a read may get T (L2 grants T when no other client holds the line): clean T lines in L1D
         gnt_cap <= (acq_grow == 2'd0) ? ($urandom_range(0, 1) ? 2'd1 : 2'd0) : 2'd0;
@@ -307,7 +360,11 @@ module cr_l2 #(parameter bit KEEP = 1) (
             end
           end
           else begin gnt_beat <= 1'b0; gnt_send <= 1'b0; gnt_wait_e <= 1'b1; stale[acq_addr] <= 1'b0; dir[acq_addr] <= (gnt_cap == 2'd0) ? T : B; end
-        end else ra_v[ra_sel] <= 1'b0;
+        end else begin
+          ra_v[ra_sel] <= 1'b0;
+          if (ra_same[ra_sel]) n_rel_same <= n_rel_same + 1;
+          if (ra_other[ra_sel]) n_rel_other <= n_rel_other + 1;
+        end
       end
       if (e_valid && e_ready) begin
         if (!gnt_wait_e) $error("[%0t] L2: GrantAck without Grant", $time);
@@ -331,14 +388,19 @@ module cr_l2 #(parameter bit KEEP = 1) (
             automatic int f = -1;
             for (int i = 3; i >= 0; i--) if (!ra_v[i]) f = i;
             if (f < 0) $error("[%0t] L2: ReleaseAck queue overflow", $time);
-            else begin ra_v[f] <= 1'b1; ra_src[f] <= c_src; ra_dly[f] <= slow ? $urandom_range(0, 40) : $urandom_range(0, 5); end
+            else begin
+              ra_v[f] <= 1'b1; ra_src[f] <= c_src; ra_addr[f] <= c_addr; ra_age[f] <= 0;
+              ra_dly[f] <= (rel_dly_ovr != 0) ? rel_dly_ovr : slow ? $urandom_range(0, 40) : $urandom_range(0, 5);
+              ra_same[f] <= unsent_v && !b_ready && b_addr == c_addr; ra_other[f] <= unsent_v && !b_ready && b_addr != c_addr;
+            end
             dir[c_addr] <= (c_param == 3'd0) ? B : N;
             if (dir[c_addr] == N) $error("[%0t] L2: Release of a line the client does not hold (addr %0d)", $time, c_addr);
           end else begin
-            if (!(prb_v && prb_sent && prb_addr == c_addr)) $error("[%0t] L2: unexpected ProbeAck", $time);
-            prb_v <= 1'b0; prb_sent <= 1'b0;
+            if (!prb_sent_on(c_addr)) $error("[%0t] L2: unexpected ProbeAck", $time);
+            for (int i = 0; i < NPRB; i++) if (prb_v[i] && prb_sent[i] && prb_addr[i] == c_addr) begin prb_v[i] <= 1'b0; prb_sent[i] <= 1'b0; end
+            if (acq_dep && acq_dep_addr == c_addr) acq_dep <= 1'b0;
             for (int i = 0; i < 2; i++) if (ul_np[i] && ul_npa[i] == c_addr) ul_np[i] <= 1'b0;
-            if (c_param == 3'd5 && dir[c_addr] != N && stale[c_addr]) n_nton_stale <= n_nton_stale + 1;   // FULL: NtoN for a line the directory lists
+            if (c_param == 3'd5 && dir[c_addr] != N && (stale[c_addr] || (rp_full && !KEEP))) n_nton_stale <= n_nton_stale + 1;   // FULL: NtoN for a line the directory lists
             stale[c_addr] <= 1'b0;
             if (c_param == 3'd1 || c_param == 3'd2 || c_param == 3'd5) dir[c_addr] <= N;
             else if (c_param == 3'd0 || c_param == 3'd4) dir[c_addr] <= (dir[c_addr] == N) ? N : B;
@@ -346,32 +408,48 @@ module cr_l2 #(parameter bit KEEP = 1) (
         end
       end
       if (b_valid && b_ready) begin
-        prb_sent <= 1'b1; n_probe <= n_probe + 1;
+        prb_sent[unsent_i] <= 1'b1; n_probe <= n_probe + 1;
         if (core_in_reset && !b_to_gate) $error("[%0t] L2: Probe sent to the core while it is in reset", $time);
       end
-      // ---- forced snoop (directed tests): has priority over the random snoops
-      if (fsnp_v && !fsnp_ack && !prb_v && !(acq_v && acq_addr == fsnp_addr)) begin
+      // ---- forced snoop (directed tests): has priority over the other Probes
+      if (fsnp_v && !fsnp_ack && prb_can && !prb_on(fsnp_addr) && !(acq_v && acq_addr == fsnp_addr)) begin
         fsnp_ack <= 1'b1;
         if (dir[fsnp_addr] != N || fsnp_force) begin
-          prb_v <= 1'b1; prb_sent <= 1'b0; prb_addr <= fsnp_addr; prb_param <= (dir[fsnp_addr] == N) ? 2'd2 : fsnp_param;
+          prb_v[free_i] <= 1'b1; prb_sent[free_i] <= 1'b0; prb_addr[free_i] <= fsnp_addr;
+          prb_param[free_i] <= (dir[fsnp_addr] == N) ? 2'd2 : fsnp_param;
           if (dir[fsnp_addr] == N) n_spur <= n_spur + 1;
         end else begin fsnp_l2only <= 1'b1; n_snoop_l2only <= n_snoop_l2only + 1; end
       end else
+      // ---- the Probe an Acquire waits for
+      if (acq_dep && !prb_on(acq_dep_addr) && (dir[acq_dep_addr] == N || prb_can)) begin
+        if (dir[acq_dep_addr] == N) acq_dep <= 1'b0;      // released meanwhile
+        else begin
+          prb_v[free_i] <= 1'b1; prb_sent[free_i] <= 1'b0; prb_addr[free_i] <= acq_dep_addr; prb_param[free_i] <= 2'd2;
+        end
+      end else
       // ---- the Probe toB a Get of the UL port needs (line held in T by L1D)
-      if ((ul_np[0] || ul_np[1]) && !prb_v) begin
+      if ((ul_np[0] || ul_np[1]) && prb_can && !prb_on(ul_npa[ul_np[0] ? 0 : 1])) begin
         automatic int k = ul_np[0] ? 0 : 1;
         if (dir[ul_npa[k]] != T) ul_np[k] <= 1'b0;   // released meanwhile: L2 holds the data, answer at once
         else if (!(acq_v && acq_addr == ul_npa[k])) begin
-          prb_v <= 1'b1; prb_sent <= 1'b0; prb_addr <= ul_npa[k]; prb_param <= 2'd1;
+          prb_v[free_i] <= 1'b1; prb_sent[free_i] <= 1'b0; prb_addr[free_i] <= ul_npa[k]; prb_param[free_i] <= 2'd1;
+        end
+      end else
+      // ---- the stream of Probes of SCEN 10
+      if (storm && prb_can) begin
+        automatic int sl = pick_probe_line(int'(rnd[11:8]), acq_v, acq_addr);
+        if (sl >= 0) begin
+          prb_v[free_i] <= 1'b1; prb_sent[free_i] <= 1'b0; prb_addr[free_i] <= 4'(sl); prb_param[free_i] <= {1'b0, rnd[12]};
         end
       end else
       // ---- HN snoop generator
-      if (snoop_en && !prb_v && rnd[3:0] == 4'd0) begin
+      if (snoop_en && !storm && prb_can && rnd[3:0] == 4'd0) begin
         automatic logic [3:0] sa = rnd[11:8];
         if (dir[sa] != N && !(acq_v && acq_addr == sa)) begin
-          prb_v <= 1'b1; prb_sent <= 1'b0; prb_addr <= sa; prb_param <= (rnd[12] && dir[sa] == T) ? 2'd1 : 2'd2;
+          prb_v[free_i] <= 1'b1; prb_sent[free_i] <= 1'b0; prb_addr[free_i] <= sa;
+          prb_param[free_i] <= (rnd[12] && dir[sa] == T) ? 2'd1 : 2'd2;
         end else if (dir[sa] == N && spur_en && rnd[14:13] == 2'd0 && !(acq_v && acq_addr == sa)) begin
-          prb_v <= 1'b1; prb_sent <= 1'b0; prb_addr <= sa; prb_param <= 2'd2; n_spur <= n_spur + 1;
+          prb_v[free_i] <= 1'b1; prb_sent[free_i] <= 1'b0; prb_addr[free_i] <= sa; prb_param[free_i] <= 2'd2; n_spur <= n_spur + 1;
         end else if (dir[sa] == N) n_snoop_l2only <= n_snoop_l2only + 1;
       end
       // ---- UL port
@@ -380,7 +458,7 @@ module cr_l2 #(parameter bit KEEP = 1) (
         else begin
           ula_beat <= 1'b0;
           ul_v[ua_src[0]] <= 1'b1; ul_op[ua_src[0]] <= ua_op;
-          if (ua_op == 3'd4 && dir[ua_addr] == T) begin
+          if (ua_op == 3'd4 && (dir[ua_addr] == T || prb_on(ua_addr))) begin
             ul_np[ua_src[0]] <= 1'b1; ul_npa[ua_src[0]] <= ua_addr; n_get_probe <= n_get_probe + 1;
           end ul_dly[ua_src[0]] <= ($urandom_range(0, 3) == 0) ? $urandom_range(20, 80) : $urandom_range(1, 12);   // slow devices sometimes
           ul_dat[ua_src[0]] <= 32'hABCD0000 | ua_addr;
