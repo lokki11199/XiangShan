@@ -327,6 +327,10 @@ L6 не проверяет «не внутри C-сообщения ядра»: 
 
 `cr_monitors.sv`: `l1_done` (177) и `dc_alive` (269, 320) → состояние контроллера и `!fe_rst`; S19 удалить.
 
+**S1 проверяется и в такте решения** (22.12.2026): когда контроллер покидает sDrain, настоящее состояние DCache пусто уже в этом такте —
+P19 в моделировании. До этого S1 смотрел только на вход в sIso: запрос в MainPipe s3 к этому такту уже уходил, и мутант `NO_L1_IDLE`
+молчал в 5 прогонах из 6.
+
 ### 5.2. Сценарии
 
 SCEN 1–4, 7 — без изменений (в SCEN 7 FULL снупы берутся гейтом с sIso).
@@ -363,7 +367,8 @@ SCEN 1–4, 7 — без изменений (в SCEN 7 FULL снупы беру�
 | `LATE_HART_IN_RESET`, `IN_RESET_WIDE` | обе | 1 | 6 |
 | `BUSY_GAP`; `RELEASE_REQ_LOST` | обе | 8; 9 | 6 |
 | `QUIESCE_WAITS_ALL` | обе | 10 | 3 |
-| `NO_MISS_WAIT`, `NO_L1_IDLE`, `QUIESCE_MUTANT_NO_MQ_WAIT` | обе | 5 | 9 |
+| `NO_MISS_WAIT`, `QUIESCE_MUTANT_NO_MQ_WAIT` | обе | 5 | 6 |
+| `NO_L1_IDLE` | обе | редкий: 5 сидов из `rare_seeds.txt` (объединение `_NO_WBQ_WAIT` и `_NO_MP_WAIT`) | 5 |
 | `BLOCK_DROPPED_IN_ISO` | обе | 2 | 3 |
 | редкие, по 5 сидов: `GATE_MUTANT_CUT_A+NCA`, `QUIESCE_MUTANT_NO_WBQ_WAIT+NCA`, `_NO_BLOCK`, `_NO_BLOCK+NCA`, `_NO_MP_WAIT`, `GATE_MUTANT_NO_HOLDB` (SCEN 2) | обе | `rare_seeds.txt` | 30 |
 | `GATE_MUTANT_NO_ACKB`, `NOKEEP_MUTANT_META_KEPT` | FULL | 2, 6 | 12 |
@@ -371,7 +376,7 @@ SCEN 1–4, 7 — без изменений (в SCEN 7 FULL снупы беру�
 | `META_MUTANT_CORE_RESET`; `+NO_FREEZE_CHECK` | KEEP | 2; 2, 6, 7 | 12 |
 | `TAG_MUTANT_CORE_RESET`, `FREEZE_MUTANT_NO_SRAM_MASK`, `_NO_READ_MASK`, `LATE_FREEZE` | KEEP | 2, 6 | 24 |
 
-Всего: FULL 126 + 21 = **147**, KEEP 126 + 36 = **162**, вместе **309**. `NO_ISO_D` в моделировании ненаблюдаем (зажимает только `ready` к
+Всего: FULL 128 + 21 = **149**, KEEP 128 + 36 = **164**, вместе **313**. `NO_ISO_D` в моделировании ненаблюдаем (зажимает только `ready` к
 L2, когда D пуст) — его ловят P15, L1, L2.
 
 Ветви `ISO2`, `+EQUIV`, `+FORMALONLY` удалить и из `regress_summary.py`; `clean_obj` хранит две базовые сборки: `obj`, `obj_CFG_KEEP`.
@@ -674,7 +679,7 @@ Snoop, исполнитель останавливается и сообщает
 | `equiv` | 4 миттера | 6 мин | |
 | `rtl_dcache` | раздел 6.3 | 1 ч | сборки по очереди |
 | `cl2_release` | Q1–Q5, `FAULT_HOLD_C` | 20 мин | до 3 ГБ (оценка) |
-| `regress` | раздел 5.3, 196 + 309 прогонов | 1,6 ч | 1 CPU |
+| `regress` | раздел 5.3, 196 + 313 прогонов | 1,6 ч | 1 CPU |
 | `soak` | FULL ‖ KEEP, по 565 | 1,6 ч | 2 CPU |
 | `elab_noc` | off, full, keep строго по очереди, без `WFIClockGate`; I2, E1–E3 | 45 мин | пик 13,7 ГБ, **одна** задача на машине |
 | `tile_iso` | T1–T8, TM1–TM4, TM7–TM9 | 25 мин | |
@@ -714,7 +719,7 @@ Snoop, исполнитель останавливается и сообщает
 | `adapters` | 10 | 11 |
 | эквивалентность | 8/8 | 4/4 |
 | регрессия, дизайн / наивный | 198 / 6 | 190 / 6 |
-| регрессия, мутанты (FULL + KEEP) | 282, EQUIV 18, FORMALONLY 12 | 309 (147 + 162), 0, 0 |
+| регрессия, мутанты (FULL + KEEP) | 282, EQUIV 18, FORMALONLY 12 | 313 (149 + 164), 0, 0 |
 | soak | 540 × 2 | 565 × 2 |
 | RTL DCache, дизайн и контроль / мутанты | 132 / 48 | 124 / 63 |
 | тайл, мутанты | 5 прогонов | 13 прогонов |
@@ -763,7 +768,7 @@ Snoop, исполнитель останавливается и сообщает
 | 2 | 8.1, 4.4: цели elaboration, `extract_rtl.py`, `eq_chisel.sv`, `run_equiv.sh` | `mill xiangshan.compile`; `yosys read` миттеров | 4/4 миттера PASS. Дальше модели считаются равными RTL |
 | 3 | 4.1–4.3: `fv_boundary.sv`, `fv_adapters.sv`, `run_formal.sh` | `yosys prep -top`, f / k / adapters | prove PASS, покрытия достигнуты, 29 / 27 / 11 мутантов упали |
 | 4 | 3.2, 3.3, 5.1, 5.2: модели DCache и L2, стенд, мониторы | `verilator --lint-only`, FULL и KEEP | smoke 18/18; SCEN 9 сл. 6 — полный перебор; SCEN 10 непустой |
-| 5 | 5.3, 5.4: скрипты регрессии | `bash -n`, `py_compile` | `seedsearch` → коммит сидов → регрессия 196 и 309 |
+| 5 | 5.3, 5.4: скрипты регрессии | `bash -n`, `py_compile` | `seedsearch` → коммит сидов → регрессия 196 и 313 |
 | 6 | 6: harness DCache, стенд, порты | elaboration `dcache_*`; `--lint-only` | 124 PASS, 63 пойманы; A15–A17 подтверждены K2, K12 |
 | 7 | 8.2, 8.3: E1–E3, `CoreResetNegElab`, YAML | `py_compile`, компиляция | N1–N4 и контроль; новый эталон f2145ad; `elab_noc` off / full / keep, IDENTICAL |
 | 8 | 7.1: тест тайла | `--lint-only` на RTL этапа 7 | T1–T8, 13 мутантов пойманы, `SKIPPED` = 0 |

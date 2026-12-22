@@ -9,7 +9,7 @@
 #   - SCEN 6-10 x seeds 1-5: directed Probes, long debug hold, sequences in a row, request dropped / raised in
 #     every state, stream of Probes
 #   - SCEN 4: the naive reset (errors expected, 3 seeds)
-#   mutant runs: FULL 147, CFG_KEEP 162; the rare mutants (simulation hits them only with some seeds) run on the
+#   mutant runs: FULL 149, CFG_KEEP 164; the rare mutants (simulation hits them only with some seeds) run on the
 #   scen:seed lists of scripts/rare_seeds.txt (made by scripts/seedsearch.sh on this Verilator version)
 #   JOBS=n           simulations in parallel (default 3); the order of the output lines does not depend on it
 #   RESUME=<file>    a run already listed in this earlier results file is not repeated (its line is copied)
@@ -101,9 +101,8 @@ for C in "" CFG_KEEP; do
   mut "$C" CTRL_MUTANT_BUSY_GAP 8
   mut "$C" CTRL_MUTANT_RELEASE_REQ_LOST 9
   mut "$C" CTRL_MUTANT_QUIESCE_WAITS_ALL 10
-  # the two quiesce conditions, the DCache idle flag; NO_MQ_WAIT: directed case C16 of SCEN 5
+  # the two quiesce conditions; NO_MQ_WAIT: directed case C16 of SCEN 5
   mut "$C" CTRL_MUTANT_NO_MISS_WAIT 5
-  mut "$C" CTRL_MUTANT_NO_L1_IDLE 5
   mut "$C" QUIESCE_MUTANT_NO_MQ_WAIT 5
   mut "$C" CTRL_MUTANT_BLOCK_DROPPED_IN_ISO 2
   # rare in simulation: these seeds hit them (scripts/seedsearch.sh)
@@ -113,6 +112,7 @@ for C in "" CFG_KEEP; do
   rare "$C" QUIESCE_MUTANT_NO_BLOCK+$NCA
   rare "$C" QUIESCE_MUTANT_NO_MP_WAIT
   rare "$C" GATE_MUTANT_NO_HOLDB
+  rare "$C" CTRL_MUTANT_NO_L1_IDLE   # the union of NO_WBQ_WAIT and NO_MP_WAIT: as rare as they are
 done
 # FULL: Probes answered by the gate from sIso to sRelease only, tags and meta cleared with the core
 mut "" GATE_MUTANT_NO_ACKB "2 6"

@@ -395,7 +395,7 @@ module cr_tb;
   int n_warm = 0, n_held = 0, n_gate_ack = 0;
   // sDrain statistics: number of sDrain phases, the longest one, Probes held in sDrain
   int n_drain = 0, max_drain = 0, cur_drain = 0, n_held_drain = 0;
-  logic held_q, req_q, fe_rst_q, isolate_q, busy_q, hart_q, miss_idle_q, early_quiet_q; int rst_len_any = 0;
+  logic held_q, req_q, fe_rst_q, isolate_q, busy_q, hart_q, miss_idle_q, early_quiet_q; logic dc_busy_q; int rst_len_any = 0;
   logic [7:0] iso_run = 8'd0;                         // consecutive cycles with isolate high before this cycle
   // statistics (4.6)
   int n_iso_phases = 0, n_iso_cycles = 0, n_sram_in_iso = 0, n_s18_win = 0, n_s18_pre = 0;
@@ -574,6 +574,13 @@ module cr_tb;
     if (!sys_rst && ctl_st == S_RESET && st_q != S_RESET) n_resets <= n_resets + 1;   // entries into sReset
     // S1 at the entry of sIso
     if (!sys_rst && ctl_st == S_ISO && st_q == S_DRAIN) check_empty("entry of sIso");
+    // ... and the DCache was already empty in the cycle the decision was taken (P19 in simulation): a request in
+    // MainPipe s3 is gone one cycle later, the check above does not see it. No Probe is in the ProbeQueue there
+    // (the gate is quiet), so the real state is what L1ResetIO.idle must have reported
+    dc_busy_q <= dc_busy_true;
+    if (!sys_rst && ctl_st == S_ISO && st_q == S_DRAIN && dc_busy_q) begin
+      e_tb++; $display("[%0t] ERROR S1 (decision cycle): DCache control logic busy when sDrain was left", $time);
+    end
     if (rp_now) begin
       n_rp <= n_rp + 1;
       check_empty("reset point");
