@@ -1,0 +1,3 @@
+# W: wake-up of the gated clock (TESTPLAN 7.3); only for the temporary copy with the msip/mtip fix
+EnableCoreReset: true
+WFIClockGate: true
