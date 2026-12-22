@@ -1,6 +1,6 @@
-# План проверки сброса XSCore v6, редакция 2 (22.12.2026)
+# План проверки сброса XSCore v6, редакция 3 (22.12.2026)
 
-Вход: `core-reset/DESIGN.md` редакции 3. База патча — 7b16188, CoupledL2 — 55d8e69. Документ — задание исполнителю:
+Вход: `core-reset/DESIGN.md` редакции 4. База патча — f2145ad, CoupledL2 — 88c39b9. Документ — задание исполнителю:
 что удалить, что переделать, что добавить, чем проверить и в каком порядке. Код проверки пишется строго по нему; если
 что-то не получается, исполнитель сообщает координатору и не меняет смысл проверки сам.
 
@@ -50,14 +50,13 @@
 | 21 | A режется только на границе сообщения | P4, L5 | S1, S2 (редкий) | — | `GATE_MUTANT_CUT_A` |
 | 22 | Маски боковых сигналов по `busy` (таблица 6.2) | — | — | T1–T3 | TM1, TM2, TM4 |
 | 23 | Свой синхронизатор у каждого источника запроса | — | — | T7 | TM9 |
-| 24 | `EnableCoreReset = false` — RTL как в 7b16188 | — | — | I1, I2, E3 | — (сравнение с эталоном) |
+| 24 | `EnableCoreReset = false` — RTL как в f2145ad | — | — | I1, I2, E3 | — (сравнение с эталоном) |
 
 ### 1.2. Исправления F1–F6
 
 | F | Функция | Проверка | Мутант |
 |---|---|---|---|
-| F1 | BEU сбрасывается вместе с ядром | B1, B4 | TM5 `BEU_NOT_RESET` |
-| F1 | NMI ядра и прерывание PLIC от BEU = 0 при `busy` | B2, B3 | TM6 `BEU_INT_NOT_MASKED` |
+| F1 | BEU с ядром не сбрасывается: регистры переживают сброс, ложной ошибки не записано | B5–B10; T1 (`beu_errors`) | TM10 `BEU_ERR_NOT_MASKED` |
 | F2 | импульс запроса в любом такте sRelease даёт новый сброс ≥ `rstCycles`; `busy` без провала | P25, P27, C10, C16; S12; SCEN 8, 9 сл. 6; D12 | `RELEASE_REQ_LOST`, `BUSY_GAP` |
 | F3 | маски с первого такта `busy`, в том числе `l2_flush_en` = 1 от ядра в sQuiesce | T1, T2 | TM4 `MASK_BY_ISOLATE` |
 | F4 | sQuiesce не зависит от Probe | P26, S24; SCEN 10; D14 | `QUIESCE_WAITS_ALL` |
@@ -68,7 +67,7 @@
 | F6 | sIso ровно один такт | P21, S9 | `NO_ISO_LEAD` |
 | F6 | блокировка DCache до конца последовательности | P28, S18, S25; K4; T8 | `BLOCK_DROPPED_IN_ISO`; TM7 |
 | F6 | assert записи массивов работает и во время сброса ядра | E2 (сброс assert-а — `keep.reset`) | — (структурно) |
-| — | пробуждение такта WFI запросом и `busy` | W1–W4 | WM1 `NO_BUSY_WAKE`, WM2 `NO_REQ_WAKE` |
+| — | пробуждение такта WFI запросом и `busy` (на временной копии, 7.3) | W1–W4, E4 | WM1 `NO_BUSY_WAKE`, WM2 `NO_REQ_WAKE` |
 
 ### 1.3. Чего план не проверяет (писать в PDF)
 
@@ -77,6 +76,8 @@
 - Ядро целиком (LSU, sbuffer, frontend); `SramedDataArray` (`enWPU = false` по умолчанию).
 - Остаток DESIGN 8.2: предвыборка L2, начатая до сброса, и удержанный Probe в KEEP.
 - Поведение HN кластера и настоящий OpenLLC.
+- `WFIClockGate` на исходниках ветки: из-за ошибки upstream XSNoCTop с ним не собирается, W1–W4 идут на исправленной копии (7.3).
+- Сборка без `--reset-gen` (`debugOpts.ResetGen = false`).
 
 ---
 
@@ -482,7 +483,7 @@ DESIGN 6.2. `T2_KNOWN_ABSENT`: перечислить порты, удалённ
 | TM1 `PF_MASK_LATE` | маска моста предвыборки по `isolate` | T3 |
 | TM2 `NO_SIDEBAND_ISO` | `cpu_halt` без маски | T1 |
 | TM3 `KEEP_RESET_WITH_CORE` (KEEP) | `keep_reset` от сброса ядра | T6 |
-| TM4 `MASK_BY_ISOLATE` | все маски боковых сигналов по `isolate`: в `XSTile` заменить `busy` контроллера на `isolate` везде, кроме экземпляра контроллера, гейтов, `block`, `beu_ctl` | T1, T2 |
+| TM4 `MASK_BY_ISOLATE` | все маски боковых сигналов по `isolate`: в `XSTile` заменить `busy` контроллера на `isolate` везде, кроме экземпляра контроллера, гейтов, `block` | T1, T2 |
 | TM7 `BLOCK_WIRE_BY_DRAIN` | `l1_reset_block` от `drain` | T8 |
 | TM8 `EARLY_WIRE_BY_DRAIN` | `block` гейта `gate_ptw` от `drain` | T8 |
 | TM9 `SYNC_SHARED` | вход синхронизатора `hart_reset` привязан к 0 | T7 |
@@ -492,39 +493,57 @@ TM1, TM2, TM4, TM7–TM9 — FULL и KEEP, TM3 — KEEP: 13 прогонов.
 ### 7.2. BEU: `tb_rtl/beu_tb.sv`, `scripts/run_beu.sh` (новые)
 
 RTL `XSTile` с настоящим `L2Top`; заглушки — `XSCore` и модуль CoupledL2 (`make_stubs.py`: параметр `--cut XSCore,<модуль L2>`; имя модуля L2
-скрипт берёт из экземпляра `l2cache` в `L2Top.sv`). Заглушка L2 — все выходы 0, `ready` = 1.
+скрипт берёт из экземпляра `l2cache` в `L2Top.sv`). Заглушка L2 — все выходы 0, `ready` = 1; выход ошибки ECC (`io.error`) ведёт стенд.
 
-Заглушка ядра пишет и читает регистры BEU через `d_mmio` (TL-UL, 8 байт, база `0x38010000`: cause `0x00`, enable `0x10`, plic `0x18`, accrued
-`0x20`, local `0x28`). `value` (`0x08`) не проверять: у регистра нет сброса.
+Заглушка ядра пишет и читает регистры BEU через `d_mmio` (TL-UL, 8 байт, база `0x38010000`: cause `0x00`, value `0x08`, enable `0x10`, plic `0x18`,
+accrued `0x20`, local `0x28`). У `value` нет сброса: сверять его только после записанной ошибки.
 
 | B | Проверка |
 |---|---|
-| B0 | контроль стенда: plic и local включены, ошибка `beu_errors.dcache` → NMI ядра = 1 и прерывание PLIC на выходе тайла = 1 |
-| B1 | после B0 — запрос; после `busy` = 0: cause = 0, accrued = 0, plic = 0, local = 0, enable = значение сброса; NMI = PLIC = 0 |
-| B2 | NMI ядра = 0 в каждом такте `busy`, начиная с первого (прерывание до запроса стоит в 1; `missIdle` задержан, сброса ещё нет не меньше 20 тактов) |
-| B3 | то же для прерывания PLIC |
-| B4 | вторая ошибка после последовательности снова видна (BEU работает); сброс тайла тоже чистит BEU |
+| B0 | контроль стенда: plic и local включены, ошибка `beu_errors.dcache` → cause и value записаны, NMI ядра = 1 и прерывание PLIC на выходе тайла = 1 |
+| B5 | после B0 — запрос; после `busy` = 0 все шесть регистров прежние |
+| B6 | BEU чист, все разрешения включены; ядро держит `beu_errors.{icache,dcache,uncache}.valid` = 1 с первого такта `busy` и случайно меняет их при асинхронном сбросе: accrued = 0, cause = 0, NMI = PLIC = 0 до конца `busy` |
+| B7 | после B0 NMI ядра и прерывание PLIC = 1 в каждом такте `busy`: прерывания BEU не маскируются (DESIGN 8.1) |
+| B8 | порядок прошивки после сброса: чтение cause и value, очистка accrued и cause → обе линии = 0; следующая ошибка снова записана |
+| B9 | сброс тайла чистит cause, accrued, plic, local |
+| B10 | ошибка ECC от L2 во время `busy` записана |
 
-Мутанты — патчи `L2Top.sv`: TM5 `BEU_NOT_RESET` (сброс BEU ← сброс L2Top), TM6a / TM6b `BEU_INT_NOT_MASKED` (маска снята с NMI / с PLIC). FULL и
-KEEP, по 2 сида.
+Мутант — патч `XSTile.sv`: TM10 `BEU_ERR_NOT_MASKED` (маска снята с `beu_errors.dcache`), ловит B6. FULL и KEEP, по 2 сида: 4 прогона дизайна,
+4 мутанта.
 
-Сброс BEU зависит от `debugOpts.ResetGen`. Обычная сборка (`RELEASE_ARGS` в `Makefile`) идёт с `--reset-gen`, поэтому `elab_noc` делает ещё
-один прогон — `full_norg`: те же аргументы и YAML, что full, но без `--reset-gen`. Критерий: Chisel и firtool без ошибок, E1 проходит.
-Ошибка InferResets — сообщить: в DESIGN 11 есть запасной вариант.
+Прогон `full_norg` (без `--reset-gen`) убран: он был нужен только для сброса BEU от ядра.
 
 ### 7.3. Пробуждение такта: `tb_rtl/wfi_wake_tb.sv`, `scripts/run_wfi_wake.sh` (новые)
 
-RTL — настоящий `XSTop.sv` (XSNoCTop) и его зависимости, модуль `XSTileWrap` заменён заглушкой. Новой elaboration не нужно, но
-`elab/xsnoctop_full.yml` получает `WFIClockGate: true` и `EnablePowerDown: true` (без первого логики пробуждения в RTL нет, без второго нет
-порта `l2_flush_en` для T2). `xsnoctop_keep.yml` не меняется: так проверены оба набора. Конфигурация `off` не меняется, поэтому
-эталон идентичности прежний.
+RTL — настоящий `XSTop.sv` (XSNoCTop) и его зависимости, модуль `XSTileWrap` заменён заглушкой. Обычный RTL `full` не годится: логика
+пробуждения строится только с `WFIClockGate: true`, а с ним XSNoCTop не собирается и без сброса ядра (ошибка upstream: `msip_mux` и
+`mtip_mux` читают `out` внутреннего узла XSTileWrap). Поэтому **`full` и `keep` собираются без `WFIClockGate`**, а для W — отдельная сборка на
+временной копии. В `src/` ветки правка не вносится (решение пользователя 22.12.2026).
+
+Порядок (`run_wfi_wake.sh`):
+
+1. Копия — `git worktree` от HEAD в scratchpad, подмодули — ссылками, как в `make_ident_ref.sh reference`.
+2. В копии `src/main/scala/top/XSNoCTop.scala`, ветви `case false` у `msip_mux` и `mtip_mux`, ровно две строки (иначе — остановка):
+
+   ```scala
+   // was: core_with_l2.clintIntNode.get.out.head._1(0)
+   wrapper.asInstanceOf[L].clintIntNode.get.out.head._1(0)
+   // was: core_with_l2.clintIntNode.get.out.head._1(1)
+   wrapper.asInstanceOf[L].clintIntNode.get.out.head._1(1)
+   ```
+
+   Это узел самого XSNoCTop (`IntSourceNode` в `HasXSTile`), те же провода `clint_0_0` и `clint_0_1`. Ветви `case true` (`UsePrivateClint`)
+   не трогать: по умолчанию не строятся. Неподключённый `intSrc` в копии не исправлять: W1–W4 от него не зависят.
+3. Сборка: `CONFIG=XSNoCTopMinimalConfig`, `elab/wfi_copy.yml` (`EnableCoreReset: true`, `WFIClockGate: true`), Chisel и firtool — отдельными процессами.
+   Логика такта в XSNoCTop от размера ядра и L2 не зависит. Не собирается — `XSNoCTopConfig` (пик около 8,5 ГБ).
+4. Взять `XSTop.sv` и зависимости без поддерева `XSTileWrap` в `build/wfi/rtl`, проверить E4, удалить копию.
 
 Заглушка `XSTileWrap` работает **на такте, который дал XSNoCTop**: `CoreResetCtrl` из `rtl/`, синхронизаторы запроса (3), простой ответчик
 `missIdle` / `idle` / `coreInReset` с задержками; `cpu_halt` = регистр от `halt && !busy`, как в L2Top; выходы `core_reset_busy`, `core_in_reset`.
 
 | W | Проверка |
 |---|---|
-| W0 | контроль: `halt` = 1, снупов нет — такт тайла остановлен; `flitpend` будит |
+| W0 | контроль: `halt` = 1, снупов нет — такт тайла остановлен; `flitpend` будит. Отдельной строкой, без влияния на PASS: будят ли `clint_0_0`, `clint_0_1`, `debug`, `nmi` — ожидается «нет» (вторая ошибка upstream: `intSrc` не подключён, DESIGN 5.14) |
 | W1 | такт остановлен, запрос держится до `busy`: такт пошёл не позже 16 тактов, последовательность дошла до конца. Отдельно для `debug_reset`, `hartResetReq`, `core_reset_req` |
 | W2 | запрос снят в первом такте `busy`, `halt` = 1 и остаётся в синхронизаторе: такт не остановлен ни разу до `busy` = 0 |
 | W3 | то же, снятие запроса в каждом из 8 тактов после подъёма `busy`; `halt` = 1 до и после |
@@ -546,13 +565,15 @@ XMR); WM2 `NO_REQ_WAKE` — патч `XSTop.sv`: три запроса не бу
 ### 8.2. `scripts/elab_struct.py`
 
 - **E1** (full, keep): один `CoreResetCtrl`; шесть экземпляров `gate_l1d`, `gate_l1i`, `gate_ptw`, `gate_i_mmio`, `gate_icachectrl`, `gate_d_mmio`; порты запроса;
-  нет `TLResetIsolation`, `DCacheQuiesceUnit`. В full — логика `coreResetWake` (E1 проверяет, что `core_reset_busy` входит в синхронизатор).
+  нет `TLResetIsolation`, `DCacheQuiesceUnit`.
 - **E2**: KEEP — `reset` у meta, error, tag от `l1_reset_keep_reset`, у `bankedDataArray` — сброс DCache. FULL — порта нет, все массивы
   на сбросе DCache. Assert записи под freeze искать в RTL цели `dcache_keep` (в XSNoCTop его нет: сборка идёт с `--remove-assert`):
   его условие содержит `keep_reset`, а не сброс DCache.
-- **E3** (`EnableCoreReset = false`): нет `CoreReset|QuiesceGate|l1_reset|core_reset_req|core_in_reset|beu_ctl`. Сейчас шаблоны ищут старые имена.
-- **I1**, **I2** — без изменений; `elab/ident_ref_7b16188.txt` (1728 файлов, `7a5892bfec7d`; DCache `3ba400278e75`) не меняется.
-  Расхождение — ошибка дизайна или сборки, эталон не трогать.
+- **E3** (`EnableCoreReset = false`): нет `CoreReset|QuiesceGate|l1_reset|core_reset_req|core_in_reset`. Сейчас шаблоны ищут старые имена.
+- **E4** (RTL копии из 7.3): `debug_reset`, `hartResetReq`, `core_reset_req` и `core_reset_busy` входят каждый в свой синхронизатор логики пробуждения.
+- **I1**, **I2** — способ прежний, эталон снимается заново с f2145ad: `elab/ident_ref_f2145ad.txt` (`make_ident_ref.sh reference`, `REF_COMMIT=f2145ad`).
+  Числа 7b16188 (1728 файлов, `7a5892bfec7d`; DCache `3ba400278e75`) к новой базе не применять. Расхождение с новым эталоном — ошибка
+  дизайна или сборки, эталон не трогать.
 
 ### 8.3. Отрицательная elaboration: `elab/CoreResetNegElab.scala`, `scripts/run_neg_elab.sh` (новые)
 
@@ -589,7 +610,7 @@ XMR); WM2 `NO_REQ_WAKE` — патч `XSTop.sv`: три запроса не бу
 ### 9.2. Стенд
 
 **`elab/CoreResetCL2Harness.scala`**, цель `cl2_release`: `TL2CHICoupledL2`, `ways = 4`, `sets = 32`, `mshrs = 16`, `prefetch = Nil`, один банк, `channelBytes` 32,
-`sam`, ECC и `CHIIssue` — как в `XSNoCTopConfig`. Образец подключения — `coupledL2/src/test/scala/chi/TestTop.scala` (`TestTop_CHIL2`); его код не
+`sam`, ECC и `CHIIssue` — как в `XSNoCTopConfig`; `CHIQoSKey` (новый в 88c39b9) — по умолчанию, 14. Образец подключения — `coupledL2/src/test/scala/chi/TestTop.scala` (`TestTop_CHIL2`); его код не
 менять. Один TL-C клиент (64 source) и один TL-UL, выведенные наружу `makeIOs`. Сторона CHI — через `openLLC.RNLinkMonitor`
 (`openLLC/src/main/scala/openLLC/chi/LinkLayer.scala:58`): он берёт на себя линк и кредиты и даёт стенду каналы valid / ready. Если он не собирается вне
 OpenLLC (ключ `OpenLLCParamKey`), сообщить; писать свой линк — только после согласования.
@@ -655,16 +676,16 @@ Snoop, исполнитель останавливается и сообщает
 | `cl2_release` | Q1–Q5, `FAULT_HOLD_C` | 20 мин | до 3 ГБ (оценка) |
 | `regress` | раздел 5.3, 196 + 309 прогонов | 1,6 ч | 1 CPU |
 | `soak` | FULL ‖ KEEP, по 565 | 1,6 ч | 2 CPU |
-| `elab_noc` | off, full, keep, `full_norg` строго по очереди; I2, E1–E3 | 1 ч | пик 13,7 ГБ, **одна** задача на машине |
+| `elab_noc` | off, full, keep строго по очереди, без `WFIClockGate`; I2, E1–E3 | 45 мин | пик 13,7 ГБ, **одна** задача на машине |
 | `tile_iso` | T1–T8, TM1–TM4, TM7–TM9 | 25 мин | |
-| `beu` | B0–B4, TM5, TM6 | 15 мин | |
-| `wfi_wake` | W0–W4, WM1, WM2 | 10 мин | |
+| `beu` | B0, B5–B10, TM10 | 10 мин | |
+| `wfi_wake` | копия, её сборка, E4; W0–W4, WM1, WM2 | 35 мин | до 8,5 ГБ, **одна** задача на машине; копия ~2 ГБ на диске |
 
 Около **9 ч** подряд. Основа: замеры прошлого полного прогона (XSNoCTop 12 мин на конфигурацию) и оценки нового; шаги без замера —
 `cl2_release`, `beu`, `wfi_wake`, `neg_elab`. После первого прогона исполнитель пишет измеренное время в комментарии `check.sh`.
 
-Имена шагов и опции (`--skip-elab-noc`, `--skip-rtl`, `--write-results`, `--dirty`) сохранить. `--skip-elab-noc` пропускает и `tile_iso`, `beu`, `wfi_wake`: им
-нужен свежий RTL. `--skip-rtl` пропускает `rtl_dcache*`, `cl2_release`, `tile_iso`, `beu`, `wfi_wake`.
+Имена шагов и опции (`--skip-elab-noc`, `--skip-rtl`, `--write-results`, `--dirty`) сохранить. `--skip-elab-noc` пропускает и `tile_iso`, `beu`, `wfi_wake`: первым двум
+нужен свежий RTL, последний сам собирает XSNoCTop. `--skip-rtl` пропускает `rtl_dcache*`, `cl2_release`, `tile_iso`, `beu`, `wfi_wake`.
 
 ### 10.3. Диск и память
 
@@ -697,10 +718,23 @@ Snoop, исполнитель останавливается и сообщает
 | soak | 540 × 2 | 565 × 2 |
 | RTL DCache, дизайн и контроль / мутанты | 132 / 48 | 124 / 63 |
 | тайл, мутанты | 5 прогонов | 13 прогонов |
-| `beu`, `wfi_wake`, `cl2_release`, `neg_elab` | — | 0 неожиданных |
+| `beu`: дизайн / мутанты | — | 4 / 4 |
+| `wfi_wake`, `cl2_release`, `neg_elab` | — | 0 неожиданных |
 | XSNoCTop, число файлов full / keep | 1735 | измерить (меняются модули и ключи YAML) |
 
-Не меняются: PASS всех prove; идентичность (`7a5892bfec7d`, `3ba400278e75`). Дизайн без сброса ядра обязан совпасть с эталоном.
+Редакция 3 меняет к редакции 2 (старое → новое):
+
+| Величина | Редакция 2 | Редакция 3 | Почему |
+|---|---|---|---|
+| `beu`, мутанты: видов / прогонов | 3 (TM5, TM6a, TM6b) / 12 | 1 (TM10) / 4 | BEU с ядром не сбрасывается |
+| `beu`, проверок | 5 (B0–B4) | 7 (B0, B5–B10) | то же |
+| полных сборок XSNoCTop | 4 (с `full_norg`) | 3 + копия для W | `full_norg` не нужен; `WFIClockGate` не собирается |
+| идентичность XSNoCTop, DCache | `7a5892bfec7d` (1728 файлов), `3ba400278e75` | измерить на f2145ad | новая база |
+| число файлов full / keep | измерить | измерить на f2145ad | новая база, `L2Top` как в upstream |
+
+Числа модельной, формальной части и RTL-теста DCache от BEU и базы не зависят и остаются. Не меняется и требование: PASS всех prove, дизайн
+без сброса ядра совпадает с эталоном своей базы. Уже получено на моделях этого дизайна (22.12.2026): `f` — prove 100 и 16 PASS, покрытия 14, мутанты
+29/29; `adapters` — PASS, 11/11.
 
 Как фиксировать: (1) полный прогон `--full --write-results` на закоммиченном и запушенном состоянии; (2) исполнитель сверяет числа с
 колонкой «ожидается» и по каждому расхождению пишет причину; (3) координатор показывает таблицу пользователю; (4) после «да»
@@ -731,9 +765,9 @@ Snoop, исполнитель останавливается и сообщает
 | 4 | 3.2, 3.3, 5.1, 5.2: модели DCache и L2, стенд, мониторы | `verilator --lint-only`, FULL и KEEP | smoke 18/18; SCEN 9 сл. 6 — полный перебор; SCEN 10 непустой |
 | 5 | 5.3, 5.4: скрипты регрессии | `bash -n`, `py_compile` | `seedsearch` → коммит сидов → регрессия 196 и 309 |
 | 6 | 6: harness DCache, стенд, порты | elaboration `dcache_*`; `--lint-only` | 124 PASS, 63 пойманы; A15–A17 подтверждены K2, K12 |
-| 7 | 8.2, 8.3: E1–E3, `CoreResetNegElab`, YAML | `py_compile`, компиляция | N1–N4 и контроль; `elab_noc` off / full / keep / `full_norg`, IDENTICAL |
+| 7 | 8.2, 8.3: E1–E3, `CoreResetNegElab`, YAML | `py_compile`, компиляция | N1–N4 и контроль; новый эталон f2145ad; `elab_noc` off / full / keep, IDENTICAL |
 | 8 | 7.1: тест тайла | `--lint-only` на RTL этапа 7 | T1–T8, 13 мутантов пойманы, `SKIPPED` = 0 |
-| 9 | 7.2, 7.3: `beu`, `wfi_wake` | `--lint-only` | B0–B4, W0–W4, мутанты пойманы |
+| 9 | 7.2, 7.3: `beu`, `wfi_wake` | `--lint-only` | B0, B5–B10; копия собрана и удалена, E4, W0–W4; мутанты пойманы |
 | 10 | 9: `cl2_release` | elaboration, `--lint-only` | Q1–Q5, `FAULT_HOLD_C` падает; или остановка по 9.4 |
 | 11 | 10: `check.sh`, `doc/results.py` под новые файлы | `bash -n`, `py_compile` | `--quick`, затем `--full --write-results` |
 
@@ -757,8 +791,10 @@ Snoop, исполнитель останавливается и сообщает
 | `tb/cr_tb.sv`, `tb/cr_monitors.sv` | переделать (5.1, 5.2) |
 | `formal/fv_boundary.sv`, `fv_adapters.sv`, `eq_chisel.sv`, `run_formal.sh`, `run_equiv.sh` | переделать (4) |
 | `elab/CoreResetElabHarness.scala`, `CoreResetDCacheHarness.scala` | переделать (8.1, 6.1) |
-| `elab/xsnoctop_full.yml` | добавить `WFIClockGate`, `EnablePowerDown` (7.3) |
-| `elab/CoreResetIdentElab.scala`, `ident_ref_7b16188.txt`, `xsnoctop_keep.yml` | не трогать |
+| `elab/xsnoctop_full.yml` | `EnablePowerDown: true` (уже есть; без него нет порта `l2_flush_en` для T2), `WFIClockGate` **не** добавлять (7.3) |
+| `elab/wfi_copy.yml` | новый (7.3) |
+| `elab/ident_ref_f2145ad.txt` | новый (8.2); `ident_ref_7b16188.txt` после этого не нужен |
+| `elab/CoreResetIdentElab.scala`, `xsnoctop_keep.yml` | не трогать |
 | `elab/CoreResetNegElab.scala`, `CoreResetCL2Harness.scala` | новые (8.3, 9.2) |
 | `tb_rtl/dcache_tb.sv`, `dcache_drv.sv`, `rtl_l2.sv` | переделать (6.2) |
 | `tb_rtl/tile_iso_tb.sv`, `tile_iso_allow.txt` | переделать (7.1) |
@@ -766,8 +802,9 @@ Snoop, исполнитель останавливается и сообщает
 | `scripts/extract_rtl.py`, `dcache_ports.py`, `elab_struct.py`, `make_stubs.py`, `tile_mutants.py`, `run_tile_iso.sh`, `run_rtl_dcache.sh`, `regress.sh`, `regress_summary.py`, `seedsearch.sh`, `soak.sh`, `run.sh`, `coverage.py` | переделать |
 | `scripts/rare_seeds.txt` | создать заново `seedsearch.sh` |
 | `scripts/run_neg_elab.sh`, `run_beu.sh`, `run_wfi_wake.sh`, `run_cl2.sh` | новые |
-| `scripts/env.sh`, `mill_retry.sh`, `make_ident_ref.sh`, `rtl_normalize.py`, `mem_probes.py` | не трогать |
-| `check.sh` | переделать (10) |
+| `scripts/env.sh`, `mill_retry.sh`, `rtl_normalize.py`, `mem_probes.py` | не трогать |
+| `scripts/make_ident_ref.sh` | база f2145ad: `REF_COMMIT`, имя эталона, каталог worktree |
+| `check.sh` | переделать (10); 7b16188 → f2145ad |
 | `rtl/CoreResetCtrl_{full,keep,full_iso2,keep_iso2}.sv`, `DCacheQuiesceUnit.sv`, `TLResetIsolation.sv`, `TLQuiesceGate.sv`, `TLQuiesceGate_1.sv` | удалить; на их месте 4 файла из 4.4 |
 | `TESTPLAN_deviations.md` | удалить: содержание вошло сюда |
 | `results_*`, `coverage_*.json`, `regress_summary.txt` | относятся к прошлой редакции дизайна; заменяет этап 11 |
@@ -781,7 +818,8 @@ Snoop, исполнитель останавливается и сообщает
 
 | Риск | Что делать |
 |---|---|
-| `EnablePowerDown: true` не собирается вместе с XSNoCTopConfig | убрать ключ, оставить `WFIClockGate`; маску `l2_flush_en` проверить отдельным построением `XSTile`; не вышло — дыра в отчёте |
+| `WFIClockGate: true` не собирается (ошибка upstream, есть и без сброса ядра) | в `full` / `keep` не включать; W — на временной копии (7.3). В PDF — красная врезка |
+| копия не собирается и с правкой | текст ошибки — координатору; других правок в копию не вносить. Не вышло — W1–W4 дыра в отчёте |
 | `fv_boundary` сходится дольше: Release в sDrain, четыре гейта | `PROVE_TIMEOUT`; сообщить, свойства не ослаблять |
 | A15 или A17 неверны на RTL (K2 падает) | допущение ослабить, доказать снова; не проходит — вопрос к дизайну |
 | assert о `missIdle` сработал на RTL | незаблокированный путь в MissQueue; DESIGN 11, сообщить |

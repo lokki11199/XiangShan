@@ -1,8 +1,8 @@
 # Сброс XSCore без сброса L2 — дизайн v6
 
-Ветка `core-reset-v6`, база `kunminghu-v2` = 7b16188 (CoupledL2 55d8e69). Документ — спецификация для
-исполнителя и ревьюера. Номера строк XiangShan — по 7b16188, CoupledL2 — по 55d8e69,
-TileLink — по спецификации 1.9.3 (`[@раздел]`). Редакция 3, 22.12.2026; решения — раздел 12.
+Ветка `core-reset-v6`, база `kunminghu-v2` = f2145ad (CoupledL2 88c39b9). Документ — спецификация для
+исполнителя и ревьюера. Номера строк XiangShan — по f2145ad, CoupledL2 — по 88c39b9,
+TileLink — по спецификации 1.9.3 (`[@раздел]`). Редакция 4, 22.12.2026; решения — раздел 12.
 
 Режимы: **FULL** — `CoreResetKeepL1 = false` (по умолчанию), **KEEP** — `CoreResetKeepL1 = true`.
 
@@ -24,14 +24,14 @@ TileLink — по спецификации 1.9.3 (`[@раздел]`). Редак
 7. В точке сброса нет незавершённых транзакций (Acquire / Grant / GrantAck, Release / ReleaseAck, Probe / ProbeAck,
    Get / Put). Это определяется точными флагами и счётчиками, фиксированных ожиданий нет.
 8. Ни один запрос сброса не теряется, `busy` между сбросами подряд не падает.
-9. Устройство ошибок шины (BEU) сбрасывается вместе с ядром.
+9. Устройство ошибок шины (BEU) с ядром не сбрасывается: причина ошибки, записанная до сброса, доступна после него.
 10. `EnableCoreReset = false` — RTL upstream без изменений. Подмодули не меняются.
 
 ### 1.2. Параметры
 
 | Параметр | Где | По умолчанию | Что строит |
 |---|---|---|---|
-| `EnableCoreReset` | `SoCParameters`, `HasSoCParameter`; ключ YAML `EnableCoreReset` | `false` | `true` — гейты, `CoreResetCtrl`, маски, порты запроса, сброс BEU |
+| `EnableCoreReset` | `SoCParameters`, `HasSoCParameter`; ключ YAML `EnableCoreReset` | `false` | `true` — гейты, `CoreResetCtrl`, маски, порты запроса |
 | `CoreResetKeepL1` | там же; ключ YAML `CoreResetKeepL1` | `false` | `false` — FULL, `true` — KEEP. Без `EnableCoreReset` — ошибка elaboration |
 | `rstCycles` | аргумент `CoreResetCtrl` | 100 | минимальная длина сброса, `require(100 ≤ rstCycles < 255)` [@3.2.2]; в YAML не выносится |
 
@@ -39,7 +39,8 @@ TileLink — по спецификации 1.9.3 (`[@раздел]`). Редак
 (= `!CoreResetKeepL1`) и поле `keep` бандла `L1ResetIO` (есть только в KEEP).
 
 `EnableCoreReset` поддержан для XSNoCTop / XSTileWrap с CHI, L2 и настоящей DCache. XSTop, предвыборка L1 → L3
-(TL-L3) и FakeDCache — ошибка elaboration (`require`, 5.10, 5.13).
+(TL-L3) и FakeDCache — ошибка elaboration (`require`, 5.10, 5.13). С `EnableColdReset` upstream сочетается: холодный
+сброс входит в `cpuReset` и сбрасывает весь тайл, а сброс BEU патч не трогает.
 
 ---
 
@@ -140,7 +141,7 @@ class CoreResetCtrl(rstCycles: Int = 100) extends Module {
 | `busy` = `hartInReset` = `l1.block` = маска выходов = закрытие A некогерентных | 0 | 1 | 1 | 1 | 1 | 1 |
 | `drain`: закрытие A и B L1D, A `icachectrl` | 0 | 0 | 1 | 0 | 0 | 0 |
 | `isolate`: все каналы всех гейтов закрыты; KEEP: `freeze` | 0 | 0 | 0 | 1 | 1 | 1 |
-| `coreReset` = `core_in_reset` = сброс BEU | 0 | 0 | 0 | 0 | 1 | 0 |
+| `coreReset` = `core_in_reset` | 0 | 0 | 0 | 0 | 1 | 0 |
 | Probe, FULL | к L1D | к L1D | держится | гейт: NtoN | гейт: NtoN | гейт: NtoN |
 | Probe, KEEP | к L1D | к L1D | держится | держится | держится | держится |
 
@@ -157,8 +158,8 @@ class CoreResetCtrl(rstCycles: Int = 100) extends Module {
   В FULL гейт отвечает NtoN уже здесь: L1D отрезана и через такт безусловно сбрасывается.
 - **sReset** — `rstCycles + 1` тактов или дольше, до снятия запроса.
 - **sRelease** — `coreReset` = 0, цепочка ResetGen ядра синхронно выходит из сброса. `coreUp` смотрит только на
-  frontend: он выходит последним (DCache — ступень `rightResetTree` в MemBlock, `MemBlock.scala:2114–2124`; затем
-  backend, `Backend.scala:893–917`; затем frontend, `Frontend.scala:452`). В первом такте sRelease `coreInReset`
+  frontend: он выходит последним (DCache — ступень `rightResetTree` в MemBlock, `MemBlock.scala:2128–2138`; затем
+  backend, `Backend.scala:895–919`; затем frontend, `Frontend.scala:457`). В первом такте sRelease `coreInReset`
   ещё 1: `ResetGen` в XSTile держит сброс не меньше трёх тактов.
 
 ### 2.3. Времянка
@@ -423,7 +424,7 @@ Freeze (`keep.freeze` = `isolate`) зажимает разрешения на г
 
 Длина sIso (один такт) в KEEP существенна: чтение SRAM зажато, а LoadPipe ещё работают; s1 сравнивает теги по
 выходу SRAM, который модель не обязана держать. Через такт этот s1 уже в сбросе, и его assert
-(`LoadPipe.scala:277`) не срабатывает. Наружу результаты таких load не выходят: A закрыт, выходы замаскированы.
+(`LoadPipe.scala:282`) не срабатывает. Наружу результаты таких load не выходят: A закрыт, выходы замаскированы.
 
 ### 4.4. FULL: первые такты после сброса
 
@@ -433,21 +434,22 @@ Freeze (`keep.freeze` = `isolate`) зажимает разрешения на г
 
 ---
 
-## 5. Изменения по файлам (относительно 7b16188)
+## 5. Изменения по файлам (относительно f2145ad)
 
-В патче 14 файлов: 5.1–5.14. Три файла в патч не входят:
+В патче 13 файлов: 5.1–5.10, 5.12–5.14. Не входят:
 
-- `xiangshan/cache/dcache/mainpipe/Probe.scala` — `git diff 7b16188` пуст;
-- `xiangshan/cache/dcache/FakeDCache.scala` — `git diff 7b16188` пуст (новый порт `DCacheIO` закрывает
+- `xiangshan/L2Top.scala` — `git diff f2145ad` пуст (5.11);
+- `xiangshan/cache/dcache/mainpipe/Probe.scala` — `git diff f2145ad` пуст;
+- `xiangshan/cache/dcache/FakeDCache.scala` — `git diff f2145ad` пуст (новый порт `DCacheIO` закрывает
   имеющееся там `io := DontCare`);
 - `xiangshan/cache/dcache/mainpipe/QuiesceUnit.scala` — удалить.
 
-Пути ниже — от `src/main/scala/`. «После стр. N» — номер строки в 7b16188 и её текст. Строки upstream не
+Пути ниже — от `src/main/scala/`. «После стр. N» — номер строки в f2145ad и её текст. Строки upstream не
 меняются, если не сказано иное.
 
 ### 5.0. Правила идентичности при `EnableCoreReset = false`
 
-Chisel обязан порождать то же RTL, что 7b16188 (проверки I1 / I2, раздел 9):
+Chisel обязан порождать то же RTL, что f2145ad (проверки I1 / I2, раздел 9):
 
 - новые порты и модули — только `Option.when(...)` / `if (EnableCoreReset)`, обращения через `.foreach`;
 - изменённые соединения — исходная строка остаётся, поверх неё условное переопределение (last connect);
@@ -455,7 +457,7 @@ Chisel обязан порождать то же RTL, что 7b16188 (прове
 
 ### 5.1. `system/SoC.scala`
 
-Стр. 144 `EnablePowerDown: Boolean = false` — добавить запятую и после неё:
+Стр. 154 `EnableColdReset: Boolean = false` — добавить запятую и после неё:
 
 ```scala
   // Reset of XSCore (core + L1) alone, L2 and the CHI port keep running (see xiangshan/CoreReset.scala)
@@ -466,14 +468,14 @@ Chisel обязан порождать то же RTL, что 7b16188 (прове
   CoreResetKeepL1: Boolean = false
 ```
 
-В `HasSoCParameter` после стр. 218 `val EnablePowerDown = soc.EnablePowerDown`:
+В `HasSoCParameter` после стр. 229 `val EnableColdReset = soc.EnableColdReset`:
 
 ```scala
   val EnableCoreReset = soc.EnableCoreReset
   val CoreResetKeepL1 = soc.CoreResetKeepL1
 ```
 
-После стр. 223 (`require(... "KeyIDBits > 0 must set with HasBitmapCheck")`):
+После стр. 234 (`require(... "KeyIDBits > 0 must set with HasBitmapCheck")`):
 
 ```scala
   require(EnableCoreReset || !CoreResetKeepL1, "CoreResetKeepL1 has no effect without EnableCoreReset")
@@ -483,14 +485,14 @@ Chisel обязан порождать то же RTL, что 7b16188 (прове
 
 ### 5.2. `top/YamlParser.scala`
 
-После стр. 62 `EnablePowerDown: Option[Boolean],`:
+После стр. 63 `EnableColdReset: Option[Boolean],`:
 
 ```scala
   EnableCoreReset: Option[Boolean],
   CoreResetKeepL1: Option[Boolean],
 ```
 
-После стр. 221 (конец блока `yamlConfig.EnablePowerDown.foreach`):
+После стр. 228 (конец блока `yamlConfig.EnableColdReset.foreach`):
 
 ```scala
     yamlConfig.EnableCoreReset.foreach { enable =>
@@ -693,8 +695,7 @@ MemBlock не меняется.
 **Импорты.** `import freechips.rocketchip.util.AsyncResetSynchronizerShiftReg`; к `coupledL2.{EnableCHI, L2ParamKey}`
 добавить `PrefetchRecv`.
 
-**Diplomacy.** Стр. 51: `val beu_int_source = l2top.inner.beu.intNode` → `val beu_int_source = l2top.inner.beu_int_node` (5.11).
-После стр. 61 (`memBlock.beu_local_int_sink := ...`):
+**Diplomacy.** После стр. 61 (`memBlock.beu_local_int_sink := ...`):
 
 ```scala
   // =========== Core-only reset (EnableCoreReset, see CoreReset.scala) ============
@@ -749,7 +750,7 @@ MemBlock не меняется.
 
 `core_l3_pf_port` (стр. 47) — как в upstream. Комментарий `// was` в код не переносить.
 
-**Порты** `XSTileImp.io`, после стр. 126 `val l2_flush_done = ...`:
+**Порты** `XSTileImp.io`, после стр. 127 `val l2_flush_done = ...`:
 
 ```scala
       // reset of XSCore alone. Requests: asynchronous levels from flip-flops, held until core_reset_busy
@@ -763,7 +764,7 @@ MemBlock не меняется.
       val core_in_reset = Option.when(EnableCoreReset) (Output(Bool()))
 ```
 
-**Логика.** Стр. 231–233 (`if (debugOpts.ResetGen && enableL2) { core.module.reset := l2top.module.reset_core }`)
+**Логика.** Стр. 235–237 (`if (debugOpts.ResetGen && enableL2) { core.module.reset := l2top.module.reset_core }`)
 заменить на:
 
 ```scala
@@ -789,12 +790,11 @@ MemBlock не меняется.
       ctl.idle := l1.idle
       ctl.coreInReset := core.module.io.resetInFrontend
 
-      // the reset of XSCore and of the bus error unit, which holds errors of the software that ran before
+      // the reset of XSCore alone: the bus error unit keeps the errors logged before
       val coreBaseReset = if (debugOpts.ResetGen) l2top.module.reset_core.asBool else reset.asBool
-      val xscoreReset = withClockAndReset(clock, (coreBaseReset || ctl.coreReset).asAsyncReset) { ResetGen(io.dft_reset) }
+      val xscoreReset =
+        withClockAndReset(clock, (coreBaseReset || ctl.coreReset).asAsyncReset) { ResetGen(io.dft_reset) }
       core.module.reset := xscoreReset
-      l2top.module.io.beu_ctl.get.reset := xscoreReset
-      l2top.module.io.beu_ctl.get.mask := ctl.busy
       l1.keep.foreach { k =>
         k.freeze := ctl.isolate
         k.reset := withClockAndReset(clock, coreBaseReset.asAsyncReset) { ResetGen(io.dft_reset) }
@@ -835,51 +835,20 @@ MemBlock не меняется.
     }
 ```
 
-- `io.hartIsInReset` перекрывается напрямую: регистр в L2Top (`L2Top.scala:314–316`) дал бы 1 на такт позже.
+- `io.hartIsInReset` перекрывается напрямую: регистр в L2Top (`L2Top.scala:323–325`) дал бы 1 на такт позже.
 - Новый выход XSCore обязан получить `mask` или строку в таблице 6.2 с обоснованием.
 
 ### 5.11. `xiangshan/L2Top.scala`
 
-`L2TopInlined`, после стр. 109 `val beu_local_int_source_buffer = IntBuffer()`:
+Файл в патч не входит. BEU остаётся на своём сбросе upstream: сброс тайла, а с `EnableColdReset` — холодный сброс
+(стр. 259–260). Ошибки ядра маскирует XSTile (5.10), прерывания BEU не маскируются (8.1).
 
-```scala
-  // the bus error unit is reset with XSCore (EnableCoreReset), its interrupt to the PLIC is masked meanwhile
-  val beu_int_gate = Option.when(EnableCoreReset)(IntAdapterNode())
-  beu_int_gate.foreach(_ := beu.intNode)
-  val beu_int_node: IntOutwardNode = beu_int_gate.getOrElse(beu.intNode)
-```
-
-`Imp.io`, после стр. 249 `val dft_reset_out = ...`:
-
-```scala
-      val beu_ctl = Option.when(EnableCoreReset)(new Bundle {
-        val reset = Input(AsyncReset())
-        val mask  = Input(Bool())
-      })
-```
-
-`Imp`, после стр. 265 `beu.module.io.errors.uncache := io.beu_errors.uncache`:
-
-```scala
-    io.beu_ctl.foreach { c =>
-      beu.module.reset := c.reset
-      when (c.mask) { beu_int_out(0) := false.B }     // NMI of the core
-      val gate = beu_int_gate.get
-      (gate.in zip gate.out).foreach { case ((i, _), (o, _)) =>
-        o := i
-        when (c.mask) { o.foreach(_ := false.B) }
-      }
-    }
-```
-
-Внешний `L2Top` не меняется: его `io` — `cloneType` внутреннего с `<>`, порт пробрасывается сам. TileLink-запрос к
-BEU в точке сброса невозможен: к нему ведут только `i_mmio` и `d_mmio` (стр. 151–153; `mmio_port` диапазон BEU
-отфильтровывает, 167–171), и оба гейта тихие. При сбросе тайла BEU выходит из сброса на 3 такта позже L2Top —
-раньше ядра.
+TileLink-запрос к BEU в точке сброса невозможен: к нему ведут только `i_mmio` и `d_mmio` (стр. 157–159; `mmio_port`
+диапазон BEU отфильтровывает, 173–177), и оба гейта тихие.
 
 ### 5.12. `xiangshan/XSTileWrap.scala`
 
-`XSTileWrapImp.io`, после стр. 103 `val l2_flush_done = ...`:
+`XSTileWrapImp.io`, после стр. 109 `val l2_flush_done = ...`:
 
 ```scala
       // reset of XSCore alone (see XSTile); hartreset of the hart is hartResetReq, which then resets only XSCore
@@ -889,7 +858,7 @@ BEU в точке сброса невозможен: к нему ведут то
       val core_in_reset = Option.when(EnableCoreReset) (Output(Bool()))
 ```
 
-Стр. 109 заменить на:
+Стр. 122 заменить на:
 
 ```scala
     // a tile reset by hartResetReq in the middle of CHI traffic would break the link
@@ -897,7 +866,7 @@ BEU в точке сброса невозможен: к нему ведут то
       else withClockAndReset(clock, (reset.asBool || io.hartResetReq).asAsyncReset)(ResetGen(io.dft_reset))
 ```
 
-После стр. 167 `io.l2_flush_done.foreach { ... }`:
+После стр. 180 `io.l2_flush_done.foreach { ... }`:
 
 ```scala
     tile.module.io.debug_reset.foreach(_ := io.debug_reset.get)
@@ -909,7 +878,7 @@ BEU в точке сброса невозможен: к нему ведут то
 
 ### 5.13. `top/Top.scala`
 
-В `class XSTop`, после стр. 91 (`require(!useExternalLLC || enableCHI, ...)`):
+В `class XSTop`, после стр. 93 (`require(!useExternalLLC || enableCHI, ...)`):
 
 ```scala
   require(!EnableCoreReset, "EnableCoreReset is supported by XSNoCTop only")
@@ -919,7 +888,7 @@ BEU в точке сброса невозможен: к нему ведут то
 
 ### 5.14. `top/XSNoCTop.scala`
 
-`tileio`, после стр. 248 `val nodeID = ...`:
+`tileio`, после стр. 249 `val nodeID = ...`:
 
 ```scala
     // reset of XSCore alone (see XSTileWrap)
@@ -929,7 +898,7 @@ BEU в точке сброса невозможен: к нему ведут то
     val core_in_reset = Option.when(socParams.EnableCoreReset)(Output(Bool()))
 ```
 
-После стр. 262 `core_with_l2.module.io.nodeID.get := tileio.nodeID`:
+После стр. 264 `core_with_l2.module.io.nodeID.get := tileio.nodeID`:
 
 ```scala
   core_with_l2.module.io.debug_reset.foreach(_ := tileio.debug_reset.get)
@@ -938,7 +907,7 @@ BEU в точке сброса невозможен: к нему ведут то
   tileio.core_in_reset.foreach(_ := core_with_l2.module.io.core_in_reset.get)
 ```
 
-`buildLowPower`, ветвь `if (socParams.WFIClockGate)`, стр. 167 `wfiState := ...` заменить на:
+`buildLowPower`, ветвь `if (socParams.WFIClockGate)`, стр. 168 `wfiState := ...` заменить на:
 
 ```scala
       // the sequence runs on the Core+L2 clock: a request wakes it like a flit, busy keeps it running (the request
@@ -954,6 +923,12 @@ BEU в точке сброса невозможен: к нему ведут то
           .getOrElse(WfiStateNext(wfiState, isWFI, isNormal, flitpend, false.B))
       }
 ```
+
+**Ошибки upstream.** (1) С `WFIClockGate: true` XSNoCTop не собирается и без сброса ядра: `msip_mux` / `mtip_mux` (стр. 144–155)
+читают `out` узла внутри XSTileWrap, elaboration падает на стр. 159 («cannot be read»). (2) Собранный `intSrc` (стр. 167) никуда не идёт: в `WfiStateNext`
+вместо него передан `false.B` (стр. 168), и после исправления (1) прерывания, в том числе отладочное и NMI, остановленный такт не
+разбудят — только флит или запрос сброса ядра. Исправлений в патче нет (решение пользователя 22.12.2026 — по (1)); логика
+пробуждения проверяется на временной копии (TESTPLAN 7.3).
 
 ---
 
@@ -977,9 +952,9 @@ BEU в точке сброса невозможен: к нему ведут то
 | Выход ядра | Потребитель | Почему 0 годится |
 |---|---|---|
 | `cpu_halt`, `cpu_critical_error` | порты тайла, L2, `isWFI` в XSNoCTop | значение в сбросе |
-| `msiAck`, `teemsiAck` | IMSIC, четырёхфазное рукопожатие (`ChiselAIA/…/IMSIC.scala:184–192, 771–797`) | значение в сбросе; удержанная 1 подвесила бы мост |
-| `traceCoreInterface.toEncoder` | трассировщик | `valid` = 0; `itype`, `iretire`, `mstatus` L2Top захватывает без `valid` (`L2Top.scala:294–298`) |
-| `beu_errors.{icache,dcache,uncache}` | BEU | ошибок нет |
+| `msiAck`, `teemsiAck` | IMSIC, четырёхфазное рукопожатие (`ChiselAIA/…/IMSIC.scala:184–192, 853–883`) | значение в сбросе; удержанная 1 подвесила бы мост |
+| `traceCoreInterface.toEncoder` | трассировщик | `valid` = 0; `itype`, `iretire`, `mstatus` L2Top захватывает без `valid` (`L2Top.scala:303–307`) |
+| `beu_errors.{icache,dcache,uncache}` | BEU | ошибок нет; иначе асинхронный сброс ядра мог бы записать ложную |
 | `l2_flush_en` | L2, порт тайла, автомат питания | новая очистка L2 не начнётся |
 | `l2PfCtrl` | предвыборка L2 | `l2_pf_master_en` = 0 выключает BOP, TP и приёмник подсказок (`Prefetcher.scala:241–244`) |
 | мост `PrefetchRecv` | приёмник подсказок L2 | `addr_valid` = 0 |
@@ -993,21 +968,18 @@ BEU в точке сброса невозможен: к нему ведут то
 | `l2_pmp_resp`, `l2_tlb_req.resp.bits` | VBOP | не маскируются: читаются только при `resp.valid` или `RegNext(resp.valid)` — регистре тайла (`:515–532`). Ответ PMP к последнему `resp` приходит в первом такте `busy`, ядро ещё живо |
 | `power_down_en` | не подключён (`XSCore.scala:97`) | — |
 
-Выходы BEU (домен сброса ядра) в домен тайла: оба прерывания замаскированы `busy` (5.11); `d.valid` — функция
-`a.valid` из буфера на сбросе тайла, равного 0.
-
 Входы ядра (прерывания, `msiInfo`, `clintTime`, `reset_vector`, `l2_hint`, `perfEvents`, `l2_tlb_req.req`, DFT) не
 маскируются: приёмник в сбросе, а при снятии сброса они синхронны. Пересечения через `BoringUtils` / ChiselDB /
 DiffTest / `XSPerf` — только симуляция.
 
 ### 6.3. Правила RDC (для инструмента)
 
-- **Домены.** `rst_core` — выход `ResetGen` в XSTile, вся цепочка под ним и BEU; источник —
+- **Домены.** `rst_core` — выход `ResetGen` в XSTile, вся цепочка под ним; источник —
   `coreBaseReset || coreReset`, оба слагаемых — выходы триггеров такта тайла. Установка асинхронная, снятие
   синхронное. `rst_tile` — сброс тайла (`reset_sync` в XSTileWrap, цепочка L2Top). Такт один.
 - **R1.** Любой путь из триггера `rst_core` в триггер или память `rst_tile` (или без сброса, но в логике
   тайла) проходит через вентиль с квалификатором.
-- **R2.** Квалификаторы — регистры `rst_tile`: `busy` (боковые сигналы, прерывания BEU), `isolate` (TileLink,
+- **R2.** Квалификаторы — регистры `rst_tile`: `busy` (боковые сигналы), `isolate` (TileLink,
   freeze, входы контроллера), `coreReset` (`coreInReset`). Декод `state` квалификатором не служит.
 - **R3. Опережение.** `isolate` = 1 ровно один полный такт до фронта `coreReset`, `busy` — не меньше трёх
   (assert раздела 2.1).
@@ -1027,7 +999,7 @@ DiffTest / `XSPerf` — только симуляция.
   - (в) **Выходы массивов** (ответы чтения meta / error / tag / data) идут в логику `rst_core`, которая в это
     время в сбросе; в домен тайла не возвращаются.
   - (г) **MBIST-цепочка массива тегов** (`MbistPipeline` в `DuplicatedTagArray`, `TagArray.scala:128`) — на `rst_tile`,
-    а её входы — от регистров вышестоящего `MbistPipeMemBlk` (`MemBlock.scala:2217`) на `rst_core`. Управляющие
+    а её входы — от регистров вышестоящего `MbistPipeMemBlk` (`MemBlock.scala:2231`) на `rst_core`. Управляющие
     регистры цепочки сбрасываются в 0 и вне MBIST равны 0 (`MbistPipeline`: `reqReg`, `allReg`, `wenReg`, `renReg`,
     `arrayReg`), поэтому асинхронный сброс их не меняет. Режим MBIST — только при общем сбросе.
   - (д) В FULL массивы остаются на `rst_core`, R5 не применяется.
@@ -1067,7 +1039,7 @@ DiffTest / `XSPerf` — только симуляция.
    request» [@4.4]). Отчёт NtoN по строке, которую клиент держал Dirty, формально ложен: строка возвращается
    к значению в L2 / памяти.
 2. **Устаревшая директория L2.** L2 числит за L1D строки, которых там нет. На проводе всё законно (NtoN на
-   Probe, Acquire NtoB / NtoT при промахе), а корректность — свойство менеджера. Для CoupledL2 55d8e69: по
+   Probe, Acquire NtoB / NtoT при промахе), а корректность — свойство менеджера. Для CoupledL2 88c39b9: по
    NtoN MSHR снимает бит клиента и переводит TRUNK → TIP (`tl2chi/MSHR.scala:1098–1112`) и продолжает со
    своей копией из DataStorage / releaseBuf; повторный Acquire сброшенной L1D обслуживается как попадание
    (анализ старого патча, §1.3.2–1.3.3, та же ревизия CoupledL2).
@@ -1119,25 +1091,30 @@ DiffTest / `XSPerf` — только симуляция.
 - **Входы запроса — только с выходов триггеров.** Запрос не отменяется: иголка, пойманная синхронизатором,
   запускает полный сброс ядра. Комбинационная логика перед входом запрещена.
 - **`reset_vector`** стабилен от снятия запроса до `busy` = 0 (до ядра он идёт через `DelayN(5)`,
-  `L2Top.scala:255, 266`). По `core_in_reset` судить о старте ядра нельзя.
+  `L2Top.scala:264, 275`). По `core_in_reset` судить о старте ядра нельзя.
 - **Состояние вне ядра не сбрасывается, его чистит прошивка.** Частный CLINT / TIMER (`UsePrivateClint`,
-  `XSTileWrap.scala:52`): `mtimecmp` и `msip` прежние, прерывание может ждать сразу после старта (пока `mie` = 0, оно не
+  `XSTileWrap.scala:53`): `mtimecmp` и `msip` прежние, прерывание может ждать сразу после старта (пока `mie` = 0, оно не
   берётся). PLIC: незавершённый claim остаётся за хартом, нужен complete. Конфигурация PLIC, IOPMP и устройств —
   прежняя.
-- **BEU сбрасывается с ядром.** `cause`, `accrued` и разрешения прерываний возвращаются к значениям сброса: причину
-  ошибки после сброса прочитать нельзя. У регистра `value` (адрес ошибки) сброса нет и в upstream: в нём остаётся старый
-  адрес, при `cause` = 0 он ничего не значит. Ошибки ECC от L2, пришедшие, пока BEU в сбросе, и ошибки L1 за время опустошения не
-  записываются.
+- **BEU с ядром не сбрасывается: требование к прошивке.** Разрешения, `accrued`, `cause` и `value` остаются прежними.
+  После сброса `mnstatus.NMIE` = 0 (`MachineLevel.scala:616`), и ядро не берёт ни NMI, ни прерывания
+  (`InterruptFilter.scala:538–544`), даже если линия BEU стоит. Поэтому **до установки NMIE = 1** прошивка обязана прочитать
+  `cause` и `value` и очистить `accrued`, иначе ядро сразу уйдёт в NMI. Следующую ошибку BEU запишет в `cause` / `value`,
+  только если `cause` = 0, — его тоже надо обнулить. Пока NMI ждёт, WFI не засыпает (`NewCSR.scala:1157`).
+- **Линия BEU в PLIC от NMIE не зависит**: при включённом `plic_interrupt` она стоит и во время сброса, до очистки `accrued`;
+  её может взять другой харт.
+- **Ошибки L1 за время последовательности** (`busy` = 1) в BEU не записываются, ошибки ECC от L2 — записываются.
 - **MMIO.** Запросы некогерентных агентов, не прошедшие гейт до начала последовательности, теряются, включая
   закоммиченный MMIO store в ожидании гейта. Начатые завершаются.
-- **MSI**, принятые ядром до сброса, теряются вместе с interrupt file ядра.
+- **MSI**, принятые ядром до сброса, теряются вместе с interrupt file ядра. Пришедшие во время последовательности ждут:
+  одно в мосте IMSIC и 8 в его очереди (`IMSIC.scala:849–883`); дальше запись MSI на шине стоит до конца сброса.
 - **sbuffer.** Закоммиченные store, не записанные в DCache, теряются в обоих режимах.
 - **Питание.** Запрос после начала последовательности выключения (`l2_flush_en` = 1, `lpState` ≠ sIDLE,
-  `XSNoCTop.scala:109–130`) не поддержан: `l2_flush_en` и `cpu_halt` маскируются, а у `lpStateNext` нет перехода назад в sIDLE
+  `XSNoCTop.scala:110–131`) не поддержан: `l2_flush_en` и `cpu_halt` маскируются, а у `lpStateNext` нет перехода назад в sIDLE
   (`utils/LowPowerState.scala:44–51`). Восстановление — только сбросом тайла.
 - **Предвыборка L2 (VBOP) хранит виртуальные адреса** прежней программы и после старта ядра транслирует их уже в
   новом контексте. Следствие — только лишние чтения в L2: ответ проходит проверку PMP / PMA и в ядро не попадает.
-- **Трасса, BEU, TopDown** молчат с первого такта последовательности; команды, завершённые за время
+- **Трасса и TopDown** молчат с первого такта последовательности; команды, завершённые за время
   опустошения, в трассу не попадают.
 - **XSTop**, TL-L3 и FakeDCache не поддержаны (`require`). `hartreset` в XSTop сбрасывает весь тайл, как в upstream.
 - **Новая логика в DCache**, способная держать транзакцию, должна войти в `missIdle` или `idle`.
@@ -1203,7 +1180,7 @@ S18, K4 — блокировка от `busy`; T1–T3 — маски боков�
 | Release завершается при удержанном Probe | Release в sDrain и Probe к той же строке, к тому же набору, при полных MSHR | — (направленный, RTL CoupledL2 желателен) |
 | FULL: в sDrain гейт не отвечает | Probe в sDrain ждёт sIso | `ACK_IN_DRAIN` |
 | блокировка DCache до конца последовательности | нет приёма store / AMO / CMO / промаха при `busy` | `BLOCK_DROPPED_IN_ISO` |
-| BEU | после сброса регистры BEU в исходном состоянии; NMI и прерывание PLIC = 0 при `busy` | `BEU_NOT_RESET`, `BEU_INT_NOT_MASKED` |
+| BEU | регистры BEU переживают сброс ядра; ложной ошибки за последовательность не записано | `BEU_ERR_NOT_MASKED` |
 | маски с первого такта | все выходы ядра по 6.2, в том числе `l2_flush_en` = 1 от ядра в sQuiesce | `MASK_BY_ISOLATE` |
 | пробуждение такта | запрос снят сразу после подъёма `busy` при `isWFI` = 1: такт не остановлен до конца | `NO_BUSY_WAKE` |
 | `require` | отрицательная elaboration: KEEP без `EnableCoreReset`; XSTop; TL-L3; FakeDCache | — |
@@ -1212,7 +1189,7 @@ S18, K4 — блокировка от `busy`; T1–T3 — маски боков�
 такте sQuiesce и в первом такте sDrain). Табло L2 в FULL допускает NtoN по строке, которую L2 числит за L1D. Стенды
 elaboration (`verification/elab/`) переводятся на порт `l1_reset` и `new CoreResetCtrl(rstCycles)`.
 
-Эталонные числа регрессии изменятся: новые утверждает пользователь. Эталон идентичности 7b16188 прежний.
+Эталонные числа регрессии изменятся: новые утверждает пользователь. Эталон идентичности снимается заново, с f2145ad.
 
 ---
 
@@ -1230,7 +1207,7 @@ elaboration (`verification/elab/`) переводятся на порт `l1_rese
 
 ## 11. Места, где возможен отказ сборки
 
-Чтением кода проверено (сборки не было):
+Чтением кода проверено; на базе 7b16188 полная сборка FULL и KEEP и идентичность I1 / I2 прошли, на f2145ad их надо повторить:
 
 - **Типы `gated`.** `NodeHandle`, `TLClientNode`, `TLTempNode`, `TLNameNode` и цепочка `a := b := c` — подтипы
   `TLOutwardNode` (`rocket-chip/…/diplomacy/Nodes.scala:381–431`, `tilelink/package.scala:11`); перегрузка
@@ -1238,11 +1215,6 @@ elaboration (`verification/elab/`) переводятся на порт `l1_rese
 - **Порядок связывания.** `gated("l1d")` связывает `dcache_port := buffer := client` раньше, чем `l1d_logger := …`. Порядок
   рёбер это меняет только внутри одного узла, а у всех этих узлов по одному ребру; порядок входов
   `misc_l2_pmu` (l1d, l1i, ptw) прежний.
-- **`beu.module.reset := …`.** `BusErrorUnit.module` — `LazyModuleImp`, то есть обычный `Module` (`LazyModule.scala:393`); неявный
-  сброс подключается при создании, позднее `:=` побеждает. `shouldBeInlined` — лишь аннотация для
-  firtool (`:380`). Прецедент в upstream — `MemBlockInlined`, тоже встраиваемый: `ModuleNode(ptw_to_l2_buffer)` → `mod.reset := …`
-  для дочернего `LazyModule` (`MemBlock.scala:2100–2124`, `ResetGen.scala:61–92`). Оба драйвера — AsyncReset.
-- **`IntAdapterNode`**, `IntOutwardNode` — `rocket-chip/…/interrupts/Nodes.scala:29`, `package.scala:12`; `IntBuffer` в utility устроен так же.
 
 Если всё же откажет:
 
@@ -1250,7 +1222,6 @@ elaboration (`verification/elab/`) переводятся на порт `l1_rese
 |---|---|
 | I1 / I2 расходятся при `EnableCoreReset = false` | по diff найти ребро; на нём заменить `gated(...)` на `if (EnableCoreReset) <строка с gated> else <строка upstream дословно>`. То же для `recv := …` |
 | `gated` не проходит типизацию | то же `if / else` на этом ребре; сигнатуру не усложнять |
-| elaboration или firtool отвергает сброс BEU (ошибка InferResets) | обернуть BEU: `class BusErrorUnitDomain extends LazyModule` с `beu` внутри и `LazyRawModuleImp`, у которого `childClock := clock`, `childReset := reset` — явные входы; в L2TopInlined `beu` берётся из обёртки при `EnableCoreReset`, иначе — как в upstream. Проверять с `debugOpts.ResetGen` = true и false |
 | срабатывает assert о `missIdle` | не ослаблять: это означает незаблокированный путь в MissQueue. Найти его и добавить в блок 5.8 |
 
 Отступление от остальных пунктов документа — только через координатора.
@@ -1265,14 +1236,17 @@ elaboration (`verification/elab/`) переводятся на порт `l1_rese
 | 16.11.2026 | FULL: `AcquirePerm` (NtoT, BtoT) не менять, описать (7.2 п. 3) |
 | 16.11.2026 | KEEP: на сбросе тайла meta / error / tag, `bankedDataArray` — на сбросе ядра; freeze зажимает запись и чтение |
 | 16.11.2026 | `hartInReset` = `busy`; набор портов; `core_in_reset` = «сброс установлен»; `rstCycles` в YAML не выносить |
-| 16.11.2026 | идентичность RTL при `EnableCoreReset = false` — сравнение полного XSNoCTop с эталоном 7b16188 |
+| 16.11.2026 | идентичность RTL при `EnableCoreReset = false` — сравнение полного XSNoCTop с эталоном базы |
 | 16.11.2026 | сторожевой таймер — на кластере; питание — ограничение; входы запроса — с триггеров |
-| 22.12.2026 | BEU сбрасывается с ядром, его прерывания маскируются; частный TIMER не сбрасывать, описать |
+| 22.12.2026 | частный TIMER не сбрасывать, описать |
+| 22.12.2026 | BEU с ядром **не сбрасывать** (отменяет решение того же дня): при NMIE = 0 его NMI безвреден, а причина ошибки после зависания нужна; прерывания BEU не маскировать |
+| 22.12.2026 | база патча f2145ad (CoupledL2 88c39b9); эталон идентичности — от неё |
+| 22.12.2026 | ошибка upstream `WFIClockGate` — не исправлять, описать; пробуждение проверять на временной копии |
 | 22.12.2026 | запрос в sRelease — сразу в sReset; B между сбросами подряд не открывается |
 | 22.12.2026 | выход из sQuiesce — по `missIdle && earlyQuiet`; `DCacheQuiesceUnit` и флаг ProbeQueue удалены |
 | 22.12.2026 | FULL: гейт отвечает NtoN с sIso; режим — параметр гейта, контроллер один |
 | 22.12.2026 | sIso — ровно один такт, `isoCycles` удалён |
-| 22.12.2026 | одна маска выходов ядра по `busy`; трасса и ошибки BEU за время опустошения теряются |
+| 22.12.2026 | одна маска выходов ядра по `busy`; трасса и ошибки L1 для BEU за время последовательности теряются |
 | 22.12.2026 | один класс адаптера `TLQuiesceGate`; помощник `gated`; один бандл `L1ResetIO` |
 | 22.12.2026 | XSTop, TL-L3, FakeDCache — `require`; `CoreResetKeepL1` без `EnableCoreReset` — `require` |
 | 22.12.2026 | оставлены: разрез моста предвыборки L1 → L2, `core_reset_busy` как источник пробуждения, `isWFI && !w`, прямое `hartIsInReset` = 1 при `busy` |

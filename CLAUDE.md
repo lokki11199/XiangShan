@@ -1,7 +1,7 @@
 # XiangShan Kunminghu V2: сброс XSCore (ветка core-reset-v6)
 
 Форк `lokki11199/XiangShan`, ветка `core-reset-v6` от `kunminghu-v2`; **база патча с
-22.12.2026 — f2145ad** (до этого 7b16188; номера строк в DESIGN.md — ещё по 7b16188 и CoupledL2 55d8e69). Задача: сброс только XSCore
+22.12.2026 — f2145ad** (до этого 7b16188), CoupledL2 88c39b9. Задача: сброс только XSCore
 (ядро + L1) по debug reset или запросу кластера, L2 и CHI работают. Две реализации L1D, выбор параметром:
 **по умолчанию — полный сброс L1D** (L1D пуста после сброса, гейт отвечает на Probe ProbeAck NtoN);
 **с параметром — сохранение L1D** (metaArray и нужная логика — в домене сброса тайла/L2, Probe держится).
@@ -46,6 +46,7 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 | 22.12.2026 | TESTPLAN ред. 2; модели, формальная часть, стенд, миттеры; стенд `cl2_release` на RTL CoupledL2 (не запускался) | 025740e05, 3ad826c89, 6b0f7b2ed, 1d5a8cf15 |
 | 22.12.2026 | на базе 7b16188: I1 и I2 IDENTICAL; XSNoCTop full (с `EnablePowerDown`) и keep собраны; формально FULL: prove `rstCycles` 100 и 16 PASS, cover 14 из 14 | — |
 | 22.12.2026 | слияние свежей kunminghu-v2 (f2145ad, 89 коммитов, CoupledL2 88c39b9); изменённые строки патча прежние. Проверки на 7b16188 повторить на новой базе | a8deb921a; `xiangshan.compile` на новой базе — без ошибок |
+| 22.12.2026 | BEU убран из сброса ядра, N1–N4 в `src/` (13 файлов, +479/−13); DESIGN ред. 4 и TESTPLAN ред. 3 под f2145ad: изменения upstream допущений не ломают | 1246b804f, следующий |
 
 **Осталось (22.12.2026, работа прервана лимитами пользователя; по порядку):**
 1. Новая база: N1–N4 в `src/`, отрицательные elaboration (`build/neg/*.yml`), сверка DESIGN с
@@ -62,7 +63,9 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 4. **Баг upstream `WFIClockGate`** — описать в итоговом PDF **красной врезкой**, и в сводке в начале, чтобы пользователь не
    пропустил (его требование). Суть: `WFIClockGate: true` без сброса ядра роняет elaboration XSNoCTop (`XSNoCTop.scala:158` в
    7b16188: «clintIntNodeOut[0] in XSTileWrap cannot be read»); те же строки в OpenXiangShan kunminghu-v2 f2145ad и
-   kunminghu-v3 d42c055 (прочитано, не собрано). В OpenXiangShan ничего не писать.
+   kunminghu-v3 d42c055 (прочитано, не собрано). **Вторая ошибка там же** (проверено чтением f2145ad и d42c055): собранный `intSrc` не
+   передан в `WfiStateNext` (стоит `false.B`, `XSNoCTop.scala:167–168`), и прерывания, debug и NMI остановленный такт не будят — в ту же
+   врезку. В OpenXiangShan ничего не писать.
 5. Прогоны, по порядку: formal k с мутантами (`formal/run_formal.sh k`), `scripts/smoke.sh` (FULL и KEEP, SCEN 1–3, 5–10),
    elaboration модулей и эквивалентность (4 миттера), `scripts/run_cl2.sh all`, код этапов 5–9 и 11 TESTPLAN, полный набор, новые
    эталоны (утверждает пользователь), PDF, пакет.
@@ -183,7 +186,7 @@ elaboration v5 и `XSTop.fir` не хранить.
   только `origin core-reset-v6`).
 - Не коммитить: `.mill-jvm-opts`, `out/`, `build/`, стенд elaboration в `src/` (его место —
   `core-reset/verification/elab/`). Подмодули не менять.
-- `core-reset.patch` = `git diff f2145ad HEAD --ignore-submodules -- src/` (14 файлов; база f2145ad влита 22.12.2026, при
+- `core-reset.patch` = `git diff f2145ad HEAD --ignore-submodules -- src/` (13 файлов; база f2145ad влита 22.12.2026, при
   следующем слиянии база меняется). К 7b16188 и c098f99 этот патч уже не применяется. **Не**
   `git diff c098f99 HEAD`: туда попадают изменения пяти upstream-коммитов после c098f99 (ошибка правила,
   исправлена 09.11.2026; на ней ошибся первый сбор пакета).
