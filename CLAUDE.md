@@ -57,7 +57,9 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
    `beu_int_gate`, `beu_int_node` (`L2Top.scala`) и строки BEU в `XSTile.scala` (`beu_int_source` — как в upstream); маску
    `beu_errors.*` по `busy` оставить. `require` с `EnableColdReset` не нужен. Правки: DESIGN (1.1 п. 9, 1.2, 2.2, 5.10, 5.11, 6.2, 6.3, 8.1, 9, 11,
    12), TESTPLAN (убрать `BEU_NOT_RESET`, `BEU_INT_NOT_MASKED`; проверить, что регистры BEU сброс ядра переживают), модель и стенд тайла.
-   В PDF — требование к прошивке: до NMIE = 1 прочитать `cause` и очистить `accrued`; линия BEU в PLIC от NMIE не зависит.
+   В PDF — требования к прошивке (DESIGN 8.1): до NMIE = 1 прочитать `accrued`, `cause`, `value`, обнулить `accrued` и `cause`, прочитать
+   `accrued` обратно; `cause` = 0 при `accrued[0]` = 1 — ошибка ECC ICache (upstream); линия BEU в PLIC от NMIE не зависит, другой харт её не снимет.
+   Ревью правки и слияния (Opus 5.6, 22.12.2026): к `src/` замечаний нет, 2 minor и 1 nit к тексту — внесены.
 3. **Пробуждение из WFI** — проверить на копии исходников (решение пользователя 22.12.2026): в копии `msip_mux` / `mtip_mux`
    (`top/XSNoCTop.scala`) берут `clintIntNode` самого XSNoCTop. Фикс в ветку **не вносить**, копию удалить.
 4. **Баг upstream `WFIClockGate`** — описать в итоговом PDF **красной врезкой**, и в сводке в начале, чтобы пользователь не
