@@ -1,6 +1,9 @@
-// TileLink-C responder for the RTL test of the DCache (TESTPLAN section 5.3): one client, one L2 slice, no CHI.
+// TileLink-C responder for the RTL test of the DCache (TESTPLAN section 6.2): one client, one L2 slice, no CHI.
 // Directory per line (N / B / T), data per line (512 bit), delays of Grant / ReleaseAck / CBOAck, a queue of Probes
 // (directed by the stand and made by CBO), and the protocol checks of K11 and the L2-side checks of K7 / K8.
+// Up to NPO Probes can be open at once, each to a different line (knob max_probe, 1 unless the stand raises it).
+// A Release is taken at any time, also while a Probe of the same line is offered or open (it frees the line, the
+// Probe is then answered NtoN).
 // Counters of the L2 side (open requests, grants, releases, probes) are independent of the counters of the gate:
 // K1 / K2 compare them. FULL: after the reset point every line the directory holds for the client is `stale`
 // (DESIGN 7.2): ProbeAck NtoN and a repeated Acquire of such a line are legal and counted, not errors.
@@ -85,8 +88,9 @@ module rtl_l2 import dp::*; (
   input  int grant_delay, rel_delay, cbo_delay,
   input  logic c_stall,                // C ready = 0
   input  logic full_mode,              // FULL: directory goes stale at the reset point
-  input  logic reset_point,            // pulse: XSCore reset is established
-  input  logic pr_req, input addr_t pr_addr, input logic [1:0] pr_cap,   // queue a Probe (cap 1 toB, 2 toN)
+  input  logic reset_point,            // pulse: XSCore is isolated (entry into sIso)
+  input  logic pr_req, input addr_t pr_addr, input logic [1:0] pr_cap,   // queue a Probe (cap 0 toT, 1 toB, 2 toN)
+  input  int max_probe,                // Probes open at once (1 .. NPO)
   input  logic pr_go,                  // the head Probe of the stand may be offered (once offered it stays)
   // status
   output logic quiet,                  // nothing open, no message in transfer (a Probe not yet taken does not count)
@@ -101,6 +105,7 @@ module rtl_l2 import dp::*; (
   output int err_cnt
 );
   localparam int QD = 8;
+  localparam int NPO = 4;
   localparam logic [SRC_BITS-1:0] PROBE_SRC = '0;
 
   logic [BW-1:0] mem [NL];
@@ -120,7 +125,9 @@ module rtl_l2 import dp::*; (
   // Probe queue
   addr_t pq_addr [QD]; logic [1:0] pq_cap [QD]; logic pq_cbo [QD];
   int pq_head, pq_tail, pq_cnt;
-  logic b_pend, probe_open; addr_t probe_addr; logic [1:0] probe_cap; logic probe_cbo; int probe_t0;
+  logic b_pend;
+  logic po_v [NPO]; addr_t po_addr [NPO]; logic [1:0] po_cap [NPO]; logic po_cbo [NPO]; int po_t0 [NPO];
+  int open_cnt; logic head_open;       // Probes open now; a Probe of the line at the head of the queue is open
   // engine (CBO waits for its Probe)
   logic eng_wait; int eng_line; logic [SRC_BITS-1:0] eng_src; int eng_rdy;
   // C message in progress
@@ -138,7 +145,14 @@ module rtl_l2 import dp::*; (
   assign c_ready = !c_stall;
   assign e_ready = 1'b1;
   wire pr_go_eff = pq_cbo[pq_head] ? 1'b1 : pr_go;
-  assign b_valid   = b_pend || (!probe_open && pq_cnt != 0 && pr_go_eff);
+  always_comb begin
+    open_cnt = 0; head_open = 1'b0;
+    for (int k = 0; k < NPO; k++) if (po_v[k]) begin
+      open_cnt++;
+      if (line_of(po_addr[k]) == line_of(pq_addr[pq_head])) head_open = 1'b1;
+    end
+  end
+  assign b_valid   = b_pend || (open_cnt < max_probe && !head_open && pq_cnt != 0 && pr_go_eff);
   assign b_opcode  = 3'd6;
   assign b_param   = pq_cap[pq_head];
   assign b_size    = SIZE_BITS'(OFFB);
@@ -171,8 +185,9 @@ module rtl_l2 import dp::*; (
     now = 0; err_cnt = 0; d_hold_q = 1'b0;
     for (int l = 0; l < NL; l++) begin mem[l] = init_line(l); dir[l] = 2'd0; poison[l] = 1'b0; stale[l] = 1'b0; end
     aq_head = 0; aq_tail = 0; aq_cnt = 0; dq_head = 0; dq_tail = 0; dq_cnt = 0; d_beat = 0;
-    pq_head = 0; pq_tail = 0; pq_cnt = 0; b_pend = 0; probe_open = 0; probe_addr = '0; probe_cap = '0; probe_cbo = 0;
-    probe_t0 = 0; eng_wait = 0; eng_line = 0; eng_src = '0; eng_rdy = 0;
+    pq_head = 0; pq_tail = 0; pq_cnt = 0; b_pend = 0;
+    for (int k = 0; k < NPO; k++) begin po_v[k] = 0; po_addr[k] = '0; po_cap[k] = '0; po_cbo[k] = 0; po_t0[k] = 0; end
+    eng_wait = 0; eng_line = 0; eng_src = '0; eng_rdy = 0;
     c_beat = 0; c_op_q = '0; c_param_q = '0; c_src_q = '0; c_addr_q = '0; c_acc = '0;
     sink_open = '0; sink_next = '0;
     n_open_req = 0; n_open_grant = 0; n_open_rel = 0; n_open_probe = 0;
@@ -209,12 +224,16 @@ module rtl_l2 import dp::*; (
   // a Probe to this line is offered or open: an Acquire / CBO of the same line waits behind it (CoupledL2 serialises
   // requests of one block; serving it meanwhile would change the directory under the Probe)
   function automatic logic probe_on_line(int l);
-    return (probe_open && line_of(probe_addr) == l) || (b_valid && line_of(b_head_addr) == l);
+    logic r;
+    r = b_valid && line_of(b_head_addr) == l;
+    for (int k = 0; k < NPO; k++) if (po_v[k] && line_of(po_addr[k]) == l) r = 1'b1;
+    return r;
   endfunction
 
-  // expected ProbeAck param for the directory state and the cap of the Probe (1 toB, 2 toN)
+  // expected ProbeAck param for the directory state and the cap of the Probe (0 toT, 1 toB, 2 toN)
   function automatic logic [2:0] expect_param(logic [1:0] d, logic [1:0] cap);
     if (d == 2'd0) return P_NtoN;
+    if (cap == 2'd0) return d == 2'd1 ? P_BtoB : P_TtoT;
     if (cap == 2'd2) return d == 2'd1 ? P_BtoN : P_TtoN;
     return d == 2'd1 ? P_BtoB : P_TtoB;
   endfunction
@@ -224,6 +243,7 @@ module rtl_l2 import dp::*; (
     logic [BW-1:0] dsel;
     logic pd, a_fire, c_fire, d_fire, b_fire, e_fire, c_last, c_first, hasdata;
     logic [2:0] par;
+    int pi, fi;
     now <= now + 1;
     n_dq_cnt = dq_cnt; n_dq_tail = dq_tail; n_pq_cnt = pq_cnt; n_pq_tail = pq_tail;
     d_open_req = 0; d_open_grant = 0; d_open_rel = 0; d_open_probe = 0;
@@ -235,7 +255,8 @@ module rtl_l2 import dp::*; (
 
     if (rst) begin
       aq_head <= 0; aq_tail <= 0; aq_cnt <= 0; dq_head <= 0; dq_tail <= 0; dq_cnt <= 0; d_beat <= 0;
-      pq_head <= 0; pq_tail <= 0; pq_cnt <= 0; b_pend <= 0; probe_open <= 0; eng_wait <= 0; c_beat <= 0;
+      pq_head <= 0; pq_tail <= 0; pq_cnt <= 0; b_pend <= 0; eng_wait <= 0; c_beat <= 0;
+      for (int k = 0; k < NPO; k++) po_v[k] <= 0;
       n_open_req <= 0; n_open_grant <= 0; n_open_rel <= 0; n_open_probe <= 0;
     end else begin
       // ---------------------------------------------------------------- FULL: the directory goes stale
@@ -251,8 +272,14 @@ module rtl_l2 import dp::*; (
       // ---------------------------------------------------------------- B: a Probe was offered
       if (b_valid && !b_ready) b_pend <= 1'b1;
       if (b_fire) begin
-        b_pend <= 1'b0; probe_open <= 1'b1; probe_addr <= b_head_addr; probe_cap <= pq_cap[pq_head];
-        probe_cbo <= pq_cbo[pq_head]; probe_t0 <= now; ev_b_fire <= 1'b1; d_open_probe++; n_probe <= n_probe + 1;
+        fi = -1;
+        for (int k = NPO - 1; k >= 0; k--) if (!po_v[k]) fi = k;
+        if (fi < 0) perr("K11", "no free Probe slot");
+        else begin
+          po_v[fi] <= 1'b1; po_addr[fi] <= b_head_addr; po_cap[fi] <= pq_cap[pq_head];
+          po_cbo[fi] <= pq_cbo[pq_head]; po_t0[fi] <= now;
+        end
+        b_pend <= 1'b0; ev_b_fire <= 1'b1; d_open_probe++; n_probe <= n_probe + 1;
         pq_head <= (pq_head + 1) % QD; n_pq_cnt--;
       end
 
@@ -300,33 +327,36 @@ module rtl_l2 import dp::*; (
           else if (c_opcode == C_PROBEACK || c_opcode == C_PROBEACKDATA) begin
             // ---------------------------------------------------------- ProbeAck
             par = c_param;
-            if (!probe_open) perr("K11", "ProbeAck without an open Probe");
+            pi = -1;
+            for (int k = 0; k < NPO; k++) if (po_v[k] && po_addr[k] == c_address) pi = k;
+            if (pi < 0) perr("K11", open_cnt == 0 ? "ProbeAck without an open Probe" : "ProbeAck address differs from every open Probe");
             else begin
-              if (c_address != probe_addr) perr("K11", "ProbeAck address differs from the Probe");
               // the DCache answers with the id of its writeback entry, the gate echoes the source of the Probe
               if (c_source != PROBE_SRC && !(c_source >= REL_ID_BASE && c_source < REL_ID_BASE + NREL))
                 perr("K11", $sformatf("ProbeAck source %0d is neither the source of the Probe nor a writeback id", c_source));
               if (par > 3'd5) perr("K11", "ProbeAck param out of range");
-              if (c_opcode == C_PROBEACKDATA && par > 3'd2) perr("K11", "ProbeAckData with a Report param (NtoN, TtoT, BtoB)");
+              // ProbeAckData TtoT: the answer to a Probe toT of a dirty line (the data goes back, T is kept)
+              if (c_opcode == C_PROBEACKDATA && par > 3'd2 && !(par == P_TtoT && po_cap[pi] == 2'd0))
+                perr("K11", "ProbeAckData with a Report param (NtoN, BtoB, or TtoT not asked for by toT)");
               if (stale[l]) begin
                 // FULL: the L1D was reset, it is empty; the answer is NtoN whatever the directory says
                 if (par != P_NtoN) perr("K8", $sformatf("FULL: line %0d stale in the directory, L1D answers param %0d, not NtoN", l, par));
                 else if (dir[l] != 2'd0) n_nton_stale <= n_nton_stale + 1;
-              end else if (par != expect_param(dir[l], probe_cap)) begin
+              end else if (par != expect_param(dir[l], po_cap[pi])) begin
                 // a clean T line may be reported with TtoB / TtoN without data; a dirty one with data: same params
-                perr("K8", $sformatf("line %0d: dir=%0d cap=%0d, ProbeAck param %0d, expected %0d", l, dir[l], probe_cap, par,
-                                     expect_param(dir[l], probe_cap)));
+                perr("K8", $sformatf("line %0d: dir=%0d cap=%0d, ProbeAck param %0d, expected %0d", l, dir[l], po_cap[pi], par,
+                                     expect_param(dir[l], po_cap[pi])));
               end
               if (c_opcode == C_PROBEACKDATA && dir[l] != 2'd2 && !stale[l]) perr("K11", "ProbeAckData for a line the client does not hold in T");
               if (par == P_NtoN) n_gate_ack <= n_gate_ack + 1;
-              last_ack_param <= par; last_probe_line <= l; last_probe_lat <= now - probe_t0;
+              last_ack_param <= par; last_probe_line <= l; last_probe_lat <= now - po_t0[pi];
               if (hasdata) begin mem[l] <= dsel; poison[l] <= 1'b0; end
               dir[l] <= (par == P_NtoN || par == P_BtoN || par == P_TtoN) ? 2'd0 :
                         (par == P_BtoB || par == P_TtoB) ? 2'd1 : dir[l];
               stale[l] <= 1'b0;
               ev_wb <= 1'b1; ev_wb_line <= l; ev_wb_data <= dsel; ev_wb_data_valid <= hasdata;
-              probe_open <= 1'b0; d_open_probe--; ev_probe_done <= 1'b1;
-              if (eng_wait && eng_line == l && probe_cbo) pd = 1;
+              po_v[pi] <= 1'b0; d_open_probe--; ev_probe_done <= 1'b1;
+              if (eng_wait && eng_line == l && po_cbo[pi]) pd = 1;
             end
           end else begin
             // ---------------------------------------------------------- Release
@@ -416,7 +446,7 @@ module rtl_l2 import dp::*; (
 
   // checks that are independent of the traffic
   always @(posedge clk) if (!rst) begin
-    if (n_open_probe < 0 || n_open_probe > 1) perr("K11", "more than one Probe open");
+    if (n_open_probe < 0 || n_open_probe > NPO) perr("K11", "bad number of open Probes");
     if (n_open_req < 0 || n_open_grant < 0 || n_open_rel < 0) perr("K11", "negative open count");
     if (d_hold_q && !d_valid) perr("K11", "D valid dropped before the beat was taken");
     d_hold_q <= d_valid && !d_ready;

@@ -5,8 +5,8 @@
 * Targets (each into <outdir>/dcache_<target>):
 *   full : DCacheWrapper + TLBuffer (l1d_to_l2_buffer) + TLQuiesceGate("l1d"), CoreResetKeepL1 = false
 *   keep : the same, CoreResetKeepL1 = true (meta / error / tag arrays on the tile reset)
-* TESTPLAN section 5.2. There is no CoreResetCtrl inside: the stand (tb_rtl/dcache_tb.sv) puts the RTL
-* CoreResetCtrl_* (verification/rtl) or the model cr_ctrl next to it. The harness only
+* TESTPLAN section 6.1. There is no CoreResetCtrl inside: the stand (tb_rtl/dcache_tb.sv) puts the RTL
+* CoreResetCtrl (verification/rtl) or the model cr_ctrl next to it. The harness only
 *   - builds the reset tree of XSTile around the DCache: tile reset for the gate and the keep-reset of the
 *     arrays, core reset (tile reset || core_reset) for the DCache, the buffer and the drivers;
 *   - turns the bundles of DCacheIO into flat ports the stand can drive (store, atomics, CMO, WFI, load);
@@ -68,7 +68,7 @@ class CoreResetDCacheHarness(keep: Boolean)(implicit p: Parameters) extends Lazy
 
   val dcw = LazyModule(new DCacheWrapper)
   val l1dBuf = LazyModule(new TLBuffer)                       // as l1d_to_l2_buffer in MemBlock
-  val l1dGate = LazyModule(new TLQuiesceGate("l1d", early = false))
+  val l1dGate = LazyModule(new TLQuiesceGate("l1d", early = false, answerProbes = !keep))
   l2Node := l1dGate.node := l1dBuf.node := dcw.clientNode
 
   // the control registers of the DCache (CtrlUnit): a client that never sends
@@ -94,15 +94,22 @@ class CoreResetDCacheHarness(keep: Boolean)(implicit p: Parameters) extends Lazy
     core_in_reset := frontRst.asBool
     d.reset := coreRst
     l1dBuf.module.reset := coreRst
-    d.io.keepReset.foreach { r =>
-      r := withClockAndReset(clock, reset.asBool.asAsyncReset) { ResetGen(None) }   // tile reset only (no core reset)
-    }
 
     // ---------------------------------------------------------------- controller side
-    val quiesce = IO(Flipped(new L1QuiesceIO))     // req, freeze: in; done, idle, alive: out
-    val gate    = IO(new QuiesceGateIO)            // block, holdB, ackB, isolate: in; quiet: out
-    quiesce <> d.io.quiesce.get
+    val gate = IO(new QuiesceGateIO)               // block, isolate: in; quiet: out
     l1dGate.module.io <> gate
+    val l1_reset_block    = IO(Input(Bool()))
+    val l1_reset_missIdle = IO(Output(Bool()))
+    val l1_reset_idle     = IO(Output(Bool()))
+    val l1 = d.io.l1_reset.get
+    l1.block := l1_reset_block
+    l1_reset_missIdle := l1.missIdle
+    l1_reset_idle := l1.idle
+    val l1_reset_freeze = Option.when(keep)(IO(Input(Bool())))
+    l1.keep.foreach { k =>
+      k.freeze := l1_reset_freeze.get
+      k.reset := withClockAndReset(clock, reset.asBool.asAsyncReset) { ResetGen(None) }   // tile reset only (no core reset)
+    }
 
     // ---------------------------------------------------------------- flat ports of the stand
     // store (sbuffer): one line per request

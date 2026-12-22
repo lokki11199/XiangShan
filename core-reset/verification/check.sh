@@ -18,13 +18,12 @@
 #   smoke            scenarios 1 2 3 5 6 7 8 9, seed 1, FULL and CFG_KEEP (16 runs; each configuration built
 #                    once, then the runs in parallel)                                                 ~3 min
 #   formal_quick     QUICK=1 formal/run_formal.sh f k, QUICK=1 formal/run_formal.sh adapters        ~1 min
-#   rtl_dcache_smoke RTL DCache test, FULL, D1..D13, seed 1 (build build/rtl_full)                   ~10 min
+#   rtl_dcache_smoke RTL DCache test, FULL, D1..D16, seed 1 (build build/rtl_full)                   ~10 min
 # --full: the quick steps plus
 #   formal           formal/run_formal.sh f || formal/run_formal.sh k (f2 / k2 inside), then adapters  ~2 h
 #   equiv            formal/run_equiv.sh (8 miters, Chisel RTL vs models)                            ~10 min
-#   rtl_dcache       FULL, KEEP, KEEP+ISO2: D1..D13 (KEEP+ISO2: D8 D9 D10 D13) x seeds 1-3, R x seeds 1-10, the
-#                    controller-model runs and mutants of TESTPLAN 5.6; base builds one after the other, then the
-#                    three configurations in parallel; mutant builds removed after their runs           ~45 min
+#   rtl_dcache       scripts/rtl_dcache_suite.sh: FULL and KEEP x (D1..D16 x seeds 1-3, R x seeds 1-10), the
+#                    controller-model runs and the 63 mutant runs of TESTPLAN 6.3                        ~1 h
 #   regress          scripts/regress.sh + regress_summary.py                                         ~1.5 h
 #   soak             scripts/soak.sh FULL || CFG_KEEP, coverage.py                                    ~1.5 h
 #   elab_noc         XSNoCTop off (EnableCoreReset = false, no YAML: I2 and E3), full, keep - strictly one after
@@ -175,7 +174,7 @@ s_formal_quick() {
   echo "DETAIL: unexpected results: f k $a, adapters $b"; [ $a = 0 ] && [ $b = 0 ]
 }
 
-RTL_CASES="D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13"
+RTL_CASES="D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 D14 D15 D16"
 rtl_line_ok() { echo "$1" | grep -q ': RESULT: PASS'; }
 s_rtl_dcache_smoke() {
   [ -f "$VELAB/dcache_full/params.svh" ] || { echo "DETAIL: no DCache bench elaboration (elab_modules)"; return 1; }
@@ -184,7 +183,7 @@ s_rtl_dcache_smoke() {
     l=$("$VER/scripts/run_rtl_dcache.sh" FULL $c 1); echo "$l"; n=$((n+1))
     rtl_line_ok "$l" || bad=$((bad+1))
   done
-  echo "DETAIL: FULL D1..D13 seed 1: $n runs, $bad failed"; [ $bad = 0 ]
+  echo "DETAIL: FULL D1..D16 seed 1: $n runs, $bad failed"; [ $bad = 0 ]
 }
 
 s_formal() {
@@ -200,42 +199,18 @@ s_formal() {
 s_equiv() { "$VER/formal/run_equiv.sh" "$ELAB" | tee "$RES/results_equiv.txt"; local rc=${PIPESTATUS[0]}
   echo "DETAIL: $rc miter(s) not PASS"; return $rc; }
 
-# RTL DCache test, the full set of TESTPLAN 5.7; one configuration per background loop (a build is never shared)
-rtl_cfg_suite() {  # CFG OUT
-  local cfg=$1 out=$2 c s cases mcases m tag
-  : > "$out"
-  cases=$RTL_CASES; [ "$cfg" = KEEP+ISO2 ] && cases="D8 D9 D10 D13"
-  for s in 1 2 3; do for c in $cases; do "$VER/scripts/run_rtl_dcache.sh" "$cfg" $c $s >> "$out"; done; done
-  for s in $(seq 1 10); do "$VER/scripts/run_rtl_dcache.sh" "$cfg" R $s >> "$out"; done
-  # the controller model without a mutant (must PASS), then the mutants (must be caught). An entry CFG/MUTANT runs
-  # only in that configuration; an entry without CFG in FULL and KEEP. NO_DRAIN on D8: the only case with something
-  # to open in sDrain (a Probe taken in the last cycle of sQuiesce); on D1 / D11 it is equivalent (TESTPLAN_deviations).
-  [ "$cfg" != KEEP+ISO2 ] && for s in 1 2 3; do for c in D1 R; do "$VER/scripts/run_rtl_dcache.sh" "$cfg" $c $s CTRL_MODEL >> "$out"; done; done
-  for m in "CTRL_MUTANT_NO_DRAIN:D8" "CTRL_MUTANT_STALE_QUIET:D8" "CTRL_MUTANT_LATE_HOLDB:D9" \
-           "CTRL_MUTANT_NO_REQ_IN_ISO:R D13" "CTRL_MUTANT_NO_ISO_LEAD:D1" "FULL/CTRL_MUTANT_ACK_IN_ISO:D10" \
-           "KEEP/CTRL_MUTANT_LATE_FREEZE:D13" "KEEP+ISO2/CTRL_MUTANT_NO_REQ_IN_ISO:R D13"; do
-    mcases=${m#*:}; m=${m%%:*}
-    case $m in
-      */*) [ "${m%%/*}" = "$cfg" ] || continue; m=${m#*/} ;;
-      *)   [ "$cfg" = KEEP+ISO2 ] && continue ;;
-    esac
-    for s in 1 2 3; do for c in $mcases; do "$VER/scripts/run_rtl_dcache.sh" "$cfg" $c $s CTRL_MODEL+$m >> "$out"; done; done
-    tag=$(echo "$cfg" | tr 'A-Z' 'a-z' | sed 's/+iso2/_iso2/'); rm -rf "$VER/build/rtl_${tag}_CTRL_MODEL+$m" "$VER/build/rtl_${tag}_CTRL_MODEL+$m".{lock,log}
-  done
-}
+# RTL DCache test, the full set of TESTPLAN 6.3 (scripts/rtl_dcache_suite.sh)
 s_rtl_dcache() {
   [ -f "$VELAB/dcache_full/params.svh" ] && [ -f "$VELAB/dcache_keep/params.svh" ] || { echo "DETAIL: no DCache bench elaboration (elab_modules)"; return 1; }
-  local c
-  # base builds one after the other (a build takes several GB), then the three configurations in parallel
-  for c in FULL KEEP KEEP+ISO2; do "$VER/scripts/run_rtl_dcache.sh" "$c" D1 1 > /dev/null; done
-  for c in FULL KEEP KEEP+ISO2; do ( rtl_cfg_suite "$c" "$LOG/rtl_dcache_$c.txt" ) & done
-  wait
-  cat "$LOG"/rtl_dcache_FULL.txt "$LOG"/rtl_dcache_KEEP.txt "$LOG"/rtl_dcache_KEEP+ISO2.txt > "$RES/results_rtl_dcache.txt"
+  "$VER/scripts/rtl_dcache_suite.sh" "$LOG/rtl_dcache" design mutants || return 1
+  cat "$LOG"/rtl_dcache/design.txt "$LOG"/rtl_dcache/mutants.txt > "$RES/results_rtl_dcache.txt"
   local runs pass mr caught
   runs=$(grep -c 'CTRL=rtl \|CTRL=model :' "$RES/results_rtl_dcache.txt")
   pass=$(grep -E 'CTRL=(rtl|model) :' "$RES/results_rtl_dcache.txt" | grep -c ': RESULT: PASS')
   mr=$(grep -c 'CTRL=model+' "$RES/results_rtl_dcache.txt")
-  caught=$(grep 'CTRL=model+' "$RES/results_rtl_dcache.txt" | grep -vc ': RESULT: PASS')
+  # a run that did not get as far as the simulation is not a catch
+  caught=$(grep 'CTRL=model+' "$RES/results_rtl_dcache.txt" | grep ': RESULT: FAIL' |
+           grep -vcE 'Verilator build|port table|memory probes|no elaboration|no RESULT line')
   echo "rtl_dcache: runs=$runs pass=$pass fail=$((runs-pass)) mutant-runs=$mr caught=$caught" | tee -a "$RES/results_rtl_dcache.txt"
   grep -E 'CTRL=(rtl|model) :' "$RES/results_rtl_dcache.txt" | grep -v ': RESULT: PASS' | head -20
   grep 'CTRL=model+' "$RES/results_rtl_dcache.txt" | grep ': RESULT: PASS' | sed 's/^/NOT CAUGHT /' | head -20

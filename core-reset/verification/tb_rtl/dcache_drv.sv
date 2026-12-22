@@ -1,13 +1,13 @@
 // Driver of the RTL test: the core as the DCache sees it (store, atomics, CBO, load, WFI), the triggers that raise
-// the reset request on an event, the timing of the Probes of L2, the cases D1..D13 and R, the checks after a
+// the reset request on an event, the timing of the Probes of L2, the cases D1..D16 and R, the checks after a
 // sequence (K8). Included into dcache_tb.sv (module scope), so tasks and variables are shared.
 // All signals are driven non-blocking at an edge and sampled at the next one (the values before the edge).
 
   // ------------------------------------------------------------------ constants and state
   localparam int CMD_SWAP = 4, CMD_LR = 6, CMD_SC = 7, CMD_ADD = 8, CMD_OR = 10, CMD_CASD = 27;
   localparam int TK_NOW = 0, TK_ACQ = 1, TK_ACQ_B = 2, TK_ACQ_P = 3, TK_CBO = 4, TK_REL = 5, TK_REL1 = 6, TK_ST_TAKEN = 7;
-  localparam int PG_OFF = 0, PG_NOW = 1, PG_LASTQ = 2, PG_DRAIN1 = 3, PG_DECIDE = 4, PG_ISO1 = 5, PG_ISO2 = 6,
-                 PG_RESET1 = 7, PG_RELEASE1 = 8, PG_COREUP = 9;
+  localparam int PG_OFF = 0, PG_NOW = 1, PG_LASTQ = 2, PG_DRAIN1 = 3, PG_DECIDE = 4, PG_ISO1 = 5,
+                 PG_RESET1 = 6, PG_RELEASE1 = 7, PG_COREUP = 8, PG_HOLD = 9;
 
   logic [31:0] rs;
   function automatic int rnd(input int n);
@@ -29,14 +29,14 @@
   always_comb begin
     case (pm_mode)
       PG_NOW:      pr_go = 1'b1;
-      PG_LASTQ:    pr_go = (ph == 3'd1) && quiesce_done;                       // the last cycle of sQuiesce
+      PG_LASTQ:    pr_go = (ph == 3'd1) && l1_reset_missIdle;                  // the last cycle of sQuiesce
       PG_DRAIN1:   pr_go = (ph == 3'd2) && (ph_q != 3'd2);                     // the first cycle of sDrain
-      PG_DECIDE:   pr_go = (ph == 3'd2) && quiesce_done && gate_quiet && quiesce_idle;   // the decision cycle
+      PG_DECIDE:   pr_go = (ph == 3'd2) && gate_quiet && l1_reset_idle;        // the decision cycle
       PG_ISO1:     pr_go = (ph == 3'd3) && (ph_q != 3'd3);
-      PG_ISO2:     pr_go = (ph == 3'd3) && (ph_q == 3'd3);
       PG_RESET1:   pr_go = (ph == 3'd4) && (ph_q != 3'd4);
       PG_RELEASE1: pr_go = (ph == 3'd5) && (ph_q != 3'd5);
-      PG_COREUP:   pr_go = (ph == 3'd5) && quiesce_alive && !core_in_reset;    // the last cycle of sRelease
+      PG_COREUP:   pr_go = (ph == 3'd5) && !core_in_reset;                     // the last cycle of sRelease
+      PG_HOLD:     pr_go = (ph >= 3'd2);                                       // from the first cycle of sDrain on
       default:     pr_go = 1'b0;
     endcase
   end
@@ -71,6 +71,8 @@
     end
   end
 
+  int d16_held = 0;
+  always @(posedge clk) if (ph == 3'd2 && ph_q != 3'd2 && l2io_0_b_valid && !l2io_0_b_ready) d16_held++;
   int acq_at_req = 0;                      // Acquires seen by L2 up to the cycle the trigger raised the request
   task automatic arm(input int kind, input int dly, input int hold);
     trig_kind = kind; trig_delay = dly; trig_hold = hold; trig_armed = 1'b1;
@@ -257,6 +259,46 @@
     end
     if (core_alive) fail("K2", $sformatf("load of line %0d did not hit after 60 tries", li));
   endtask
+
+  // ------------------------------------------------------------------ Probe storm (D14), victim Probe (D16), C throttle
+  bit storm_en = 1'b0, vic_armed = 1'b0, stall_rand = 1'b0, stall_was = 1'b0;
+  int storm_lines [4]; int storm_issued = 0, storm_base = 0, storm_k = 0, vic_line = -1;
+  addr_t rel_addr = '0;
+  logic [31:0] rs2 = 32'h1234_5678;
+  always @(posedge clk) begin
+    rs2 = rs2 ^ (rs2 << 13); rs2 = rs2 ^ (rs2 >> 17); rs2 = rs2 ^ (rs2 << 5);
+    if (c_fire_l2 && (l2io_0_c_bits_opcode == 3'd6 || l2io_0_c_bits_opcode == 3'd7)) rel_addr <= l2io_0_c_bits_address;
+    st_pr_req <= 1'b0;
+    if (vic_armed && ev_rel_first) begin
+      vic_armed <= 1'b0; vic_line = line_of(rel_addr);
+      st_pr_req <= 1'b1; st_pr_addr <= rel_addr; st_pr_cap <= 2'd2;
+    end else if (storm_en && ph == 3'd4) storm_en <= 1'b0;
+    else if (storm_en && !st_pr_req && storm_issued - (pd_cnt - storm_base) < 4) begin
+      st_pr_req <= 1'b1; st_pr_addr <= line_base(storm_lines[storm_k % 4]); st_pr_cap <= {1'b0, rs2[0]};   // toT / toB
+      storm_k <= storm_k + 1; storm_issued++;
+    end
+    stall_was <= stall_rand;
+    if (stall_rand) k_c_stall <= (rs2[10:8] != 3'd0);          // c_ready one cycle in eight
+    else if (stall_was) k_c_stall <= 1'b0;
+  end
+
+  // a stream of full-line stores (D13) that write back what the core already wrote: gold does not depend on which of
+  // them are accepted. It is offered every cycle the core runs
+  bit st_stream_en = 1'b0, st_stream_was = 1'b0; int st_stream_lines [3]; int st_stream_k = 0;
+  always @(posedge clk) begin
+    st_stream_was <= st_stream_en;
+    if (st_stream_was && (st_hit_valid || st_replay_valid) && inflight_st > 0) inflight_st--;
+    if (st_stream_en) begin
+      if (core_alive) begin
+        if (st_req_valid && st_req_ready) begin inflight_st++; st_stream_k <= st_stream_k + 1; end
+        st_req_valid <= 1'b1;
+        st_req_addr <= line_base(st_stream_lines[st_stream_k % 3]);
+        st_req_data <= gold[st_stream_lines[st_stream_k % 3]];
+        st_req_mask <= '1;
+        st_req_id <= REQ_ID_BITS'(st_stream_lines[st_stream_k % 3]);
+      end else begin st_req_valid <= 1'b0; inflight_st = 0; end
+    end else if (st_stream_was) begin st_req_valid <= 1'b0; inflight_st = 0; end
+  end
 
   // a stream of loads (D13): every cycle, to the lines of the list, until it is switched off
   bit ld_stream_en = 1'b0, ld_stream_was = 1'b0; int ld_stream_lines [3]; int ld_stream_k = 0, ld_iso_fires = 0;
@@ -445,9 +487,19 @@
       setup(3, 4, 4);
       if (v == 0) do_store(li, 1'b0, ok); else load_until_hit(li, 0, okl);
       pm_mode = mode;
+      b_fire_phase = -1;
       inject_probe(li, 2);
       arm(TK_NOW, 0, 3);
       wait_seq(8000);
+      // FULL: a Probe offered in sDrain (held) is taken by the gate in sIso; from sIso on, in the phase it is offered
+      if (!IS_KEEP) begin
+        if ((mode == PG_DRAIN1 || mode == PG_DECIDE || mode == PG_ISO1) && b_fire_phase != 3)
+          fail("K7", $sformatf("FULL: the held Probe was taken in phase %0d, not in sIso", b_fire_phase));
+        if (mode == PG_RESET1 && b_fire_phase != 4) fail("K7", $sformatf("FULL: Probe of sReset taken in phase %0d", b_fire_phase));
+        if ((mode == PG_RELEASE1 || mode == PG_COREUP) && b_fire_phase != 5)
+          fail("K7", $sformatf("FULL: Probe of sRelease taken in phase %0d", b_fire_phase));
+      end else if (mode >= PG_DRAIN1 && mode <= PG_COREUP && b_fire_phase >= 2)
+        fail("K7", $sformatf("KEEP: Probe taken in phase %0d, it must wait for the end of the sequence", b_fire_phase));
       pm_mode = PG_NOW;
       verify_after();
     end
@@ -456,7 +508,6 @@
   task automatic scn_d9();  scn_probe_at(PG_DRAIN1, 1); scn_probe_at(PG_DECIDE, 2); endtask
   task automatic scn_d10();
     scn_probe_at(PG_ISO1, 3);
-    if (ISO_CYC > 1) scn_probe_at(PG_ISO2, 4);
     scn_probe_at(PG_RESET1, 5);
     scn_probe_at(PG_RELEASE1, 6);
     scn_probe_at(PG_COREUP, 7);
@@ -475,37 +526,125 @@
     end
   endtask
 
+  // the request again: a one-cycle pulse in the first, a middle and the last cycle of sRelease
   task automatic scn_d12();
-    bit ok; int d0;
+    bit ok; int d0, f0, k [3];
     setup(3, 4, 4);
     do_store(L(0, 0), 1'b0, ok);
     req_pulse(1);                              // a one-cycle impulse in sIdle: a whole sequence
     wait_seq(8000);
     verify_after();
-    do_store(L(0, 1), 1'b0, ok);
-    d0 = b2b_direct;
-    arm(TK_REL1, 0, 130);                      // raised again in the first cycle of sRelease and held: a second sequence follows
-    @(posedge clk); req_man <= 1'b1; tick(140); req_man <= 1'b0;
-    wait_seq(12000);
-    if (b2b_direct == d0) fail("K6", "D12: no direct sRelease -> sQuiesce transition after a request raised in sRelease");
+    if (rel_len < 3) fail("TB", $sformatf("D12: sRelease is only %0d cycles long", rel_len));
+    k[0] = 0; k[1] = rel_len / 2; k[2] = rel_len - 1;
+    for (int i = 0; i < 3; i++) begin
+      do_store(L(0, 1 + i), 1'b0, ok);
+      d0 = b2b_direct; f0 = busy_falls;
+      rel_k = k[i]; rel_armed <= 1'b1;
+      req_pulse(1);
+      wait_seq(12000);
+      if (rel_armed) fail("TB", $sformatf("D12: the pulse at cycle %0d of sRelease was never given", k[i]));
+      if (b2b_direct != d0 + 1) fail("K6", $sformatf("D12: no second reset after a pulse at cycle %0d of %0d of sRelease", k[i], rel_len));
+      if (busy_falls != f0 + 1) fail("K6", $sformatf("D12: busy fell %0d times, once expected", busy_falls - f0));
+      rel_armed <= 1'b0;
+      verify_after();
+    end
+  endtask
+
+  // loads and stores offered every cycle from before the request to the reset
+  task automatic scn_d13();
+    bit ok;
+    setup(3, 4, 4);
+    for (int t = 0; t < 3; t++) do_store(L(0, t), 1'b0, ok);   // dirty lines in the arrays
+    for (int t = 1; t < 3; t++) do_store(L(t, 0), 1'b0, ok);
+    ld_stream_lines[0] = L(0, 0); ld_stream_lines[1] = L(0, 1); ld_stream_lines[2] = L(0, 2);
+    st_stream_lines[0] = L(0, 0); st_stream_lines[1] = L(1, 0); st_stream_lines[2] = L(2, 0);
+    ld_stream_en = 1'b1;
+    tick(60);
+    st_stream_en = 1'b1;                       // in the last cycles of sIdle
+    arm(TK_NOW, 2, 3);
+    wait_seq(8000);
+    ld_stream_en = 1'b0; st_stream_en = 1'b0; tick(4);
+    verify_after();
+    $display("D13: loads accepted in sIso=%0d, cycles of sIso with a store offered=%0d, array accesses while isolated: boundary=%0d memory=%0d",
+             ld_iso_fires, st_iso_offer, sram_bnd_iso, sram_mem_iso);
+    if (ld_iso_fires == 0) fail("K5", "D13: no load reached the DCache in sIso, the freeze check was not exercised");
+    if (st_iso_offer == 0) fail("TB", "D13: no store offered in sIso");
+    if (!IS_KEEP && sram_bnd_iso == 0 && sram_mem_iso == 0)
+      fail("K5", "D13: FULL: no array access seen while isolated, the probes see nothing (an empty check)");
+  endtask
+
+  // a stream of Probes toT / toB of four lines, C ready one cycle in eight, the request while a miss is outstanding
+  task automatic scn_d14();
+    bit ok; int n0;
+    setup(3, 4, 4);
+    storm_lines[0] = L(0, 0); storm_lines[1] = L(0, 1); storm_lines[2] = L(1, 0); storm_lines[3] = L(1, 1);
+    for (int i = 0; i < 4; i++) do_store(storm_lines[i], 1'b0, ok);
+    setup(200, 4, 4);
+    k_max_probe = 4; pm_mode = PG_NOW; storm_base = pd_cnt; storm_issued = 0;
+    storm_en = 1'b1; stall_rand = 1'b1;
+    tick(40);
+    q_idle_low = 0; n0 = pd_cnt;
+    arm(TK_ST_TAKEN, 5, 3);
+    do_store(L(2, 0), 1'b0, ok);               // a miss with a slow Grant: sQuiesce is long
+    wait_seq(8000);
+    storm_en = 1'b0; stall_rand = 1'b0;
+    for (int t = 0; t < 2000 && pd_cnt - storm_base < storm_issued; t++) @(posedge clk);
+    if (pd_cnt - storm_base < storm_issued) fail("K7", "D14: a Probe of the stream was not answered");
+    $display("D14: probes answered=%0d, cycles of sQuiesce with idle=0: %0d", pd_cnt - n0, q_idle_low);
+    if (q_idle_low < 50) fail("TB", $sformatf("D14: idle was 0 in only %0d cycles of sQuiesce (50 needed)", q_idle_low));
+    k_max_probe = 1; setup(3, 4, 4);
     verify_after();
   endtask
 
-  task automatic scn_d13();
-    bit ok; logic [63:0] r;
-    setup(3, 4, 4);
-    for (int t = 0; t < 3; t++) do_store(L(0, t), 1'b0, ok);   // dirty lines in the arrays
-    ld_stream_lines[0] = L(0, 0); ld_stream_lines[1] = L(0, 1); ld_stream_lines[2] = L(0, 2);
-    ld_stream_en = 1'b1;
-    tick(60);
-    arm(TK_NOW, 0, 3);
-    wait_seq(8000);
-    ld_stream_en = 1'b0; tick(4);
-    verify_after();
-    $display("D13: loads accepted in sIso=%0d, array accesses while isolated: boundary=%0d memory=%0d", ld_iso_fires, sram_bnd_iso, sram_mem_iso);
-    if (ld_iso_fires == 0) fail("K5", "D13: no load reached the DCache in sIso, the freeze check was not exercised");
-    if (!IS_KEEP && sram_bnd_iso == 0 && sram_mem_iso == 0)
-      fail("K5", "D13: FULL: no array access seen while isolated, the probes see nothing (an empty check)");
+  // a Release accepted by the WritebackQueue while C ready = 0: the gate is quiet, idle = 0, no decision
+  task automatic scn_d15();
+    bit ok; int t, held;
+    for (int rep = 0; rep < 2; rep++) begin
+      setup(3, 4, 4);
+      for (t = 0; t < NWAYS; t++) do_store(L(rep, t), 1'b0, ok);
+      k_c_stall = 1'b1;
+      do_store(L(rep, NWAYS), 1'b0, ok);       // evicts a dirty line: the Release stays in the buffer of L1D
+      tick(20);
+      if (l2_n_open_rel != 0) fail("TB", "D15: the Release reached L2 although C ready = 0");
+      if (l1_reset_idle) fail("TB", "D15: idle although a Release is pending (no eviction?)");
+      arm(TK_NOW, 0, 3);
+      for (t = 0; t < 100 && !ctl_busy; t++) @(posedge clk);
+      held = 0;
+      for (t = 0; t < 60; t++) begin
+        @(posedge clk);
+        if (ph == 3'd2 && gate_quiet && !l1_reset_idle) held++;
+      end
+      if (held < 50 || ph != 3'd2)
+        fail("K2", $sformatf("D15: with C ready = 0 sDrain must wait with a quiet gate and idle = 0 (%0d such cycles, phase %0d)", held, ph));
+      k_c_stall = 1'b0;
+      wait_seq(8000);
+      verify_after();
+    end
+  endtask
+
+  // as D15, the Release reached L2 and the ReleaseAck is late; a Probe of the same line is held from sDrain on
+  task automatic scn_d16();
+    bit ok; int t, n0;
+    for (int rep = 0; rep < 2; rep++) begin
+      setup(3, 80, 4);
+      for (t = 0; t < NWAYS; t++) do_store(L(rep, t), 1'b0, ok);
+      pm_mode = PG_HOLD; n0 = pd_cnt; vic_line = -1; vic_armed = 1'b1;
+      b_fire_phase = -1; d16_held = 0;
+      arm(TK_REL, 0, 3);
+      do_store(L(rep, NWAYS), 1'b0, ok);
+      wait_seq(8000);
+      pm_mode = PG_NOW;
+      for (t = 0; t < 400 && pd_cnt <= n0; t++) @(posedge clk);
+      if (vic_line < 0) fail("TB", "D16: no Release was seen");
+      if (pd_cnt <= n0) fail("K7", "D16: the Probe of the released line was not answered");
+      else if (l2_last_ack_param != 5) fail("K7", $sformatf("D16: ProbeAck param %0d, NtoN expected", l2_last_ack_param));
+      if (d16_held == 0) fail("TB", "D16: the Probe was not offered in the first cycle of sDrain");
+      if (!IS_KEEP && b_fire_phase != 3) fail("K7", $sformatf("D16: FULL: the Probe was taken in phase %0d, not in sIso", b_fire_phase));
+      if (IS_KEEP && b_fire_phase != 0) fail("K7", $sformatf("D16: KEEP: the Probe was taken in phase %0d, not after the sequence", b_fire_phase));
+      tick(100);
+      setup(3, 4, 4);
+      verify_after();
+    end
   endtask
 
   // random mixture: stores, atomics, loads, CBO, Probes, requests
@@ -515,6 +654,7 @@
       setup(rnd(30), rnd(30), rnd(20));
       pm_mode = (rnd(3) == 0) ? (PG_LASTQ + rnd(8)) : PG_NOW;
       arm(TK_NOW, 20 + rnd(300), (rnd(4) == 0) ? 120 + rnd(100) : 1 + rnd(6));
+      if (rnd(2) == 0) begin rel_k = rnd(6); rel_armed <= 1'b1; end      // the request again, in sRelease
       for (k = 0; k < 40; k++) begin
         li = L(rnd(NSETU), rnd(NTAGS));
         case (rnd(8))
@@ -533,6 +673,7 @@
       wfi_req <= 1'b0;
       if (!ctl_busy && !trig_pending && !trig_armed && req_trig_cnt == 0) arm(TK_NOW, 0, 3);
       wait_seq(30000);
+      rel_armed <= 1'b0;
       pm_mode = PG_NOW;
       verify_after();
     end
@@ -552,6 +693,9 @@
     else if (c == "D11") scn_d11();
     else if (c == "D12") scn_d12();
     else if (c == "D13") scn_d13();
+    else if (c == "D14") scn_d14();
+    else if (c == "D15") scn_d15();
+    else if (c == "D16") scn_d16();
     else if (c == "R")   scn_rand();
     else fail("TB", {"unknown case ", c});
   endtask
@@ -576,7 +720,8 @@
       l2io_0_c_bits_opcode, l2io_0_c_bits_param, l2io_0_c_bits_address, l2io_0_c_bits_source);
     if (l2io_0_d_valid && l2io_0_d_ready) $display("DBG %0d L2 D op=%0d src=%0d", cycle, l2io_0_d_bits_opcode, l2io_0_d_bits_source);
     if (l2io_0_e_valid && l2io_0_e_ready) $display("DBG %0d L2 E", cycle);
-    if (quiesce_done && !done_q) $display("DBG %0d quiesce done", cycle);
+    if (l1_reset_missIdle != miss_q) $display("DBG %0d missIdle %0b", cycle, l1_reset_missIdle);
+    if (l1_reset_idle != idle_q) $display("DBG %0d idle %0b", cycle, l1_reset_idle);
     if (wfi_req && !wfi_q) $display("DBG %0d wfi_req up", cycle);
   end
   bit wfi_q = 1'b0;
@@ -587,7 +732,7 @@
     int t;
     if (finished) return;
     finished = 1'b1;
-    ld_stream_en = 1'b0;
+    ld_stream_en = 1'b0; st_stream_en = 1'b0; storm_en = 1'b0; stall_rand = 1'b0; k_c_stall = 1'b0;
     for (t = 0; t < 3000 && !(l2_quiet && !ctl_busy); t++) @(posedge clk);
     if (!l2_quiet) fail("K1", $sformatf("end of the case: L2 has open transactions (req=%0d grant=%0d rel=%0d probe=%0d)",
                                        l2_n_open_req, l2_n_open_grant, l2_n_open_rel, l2_n_open_probe));

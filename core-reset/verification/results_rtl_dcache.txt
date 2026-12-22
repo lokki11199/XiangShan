@@ -1,181 +1,188 @@
-RTL CFG=FULL CASE=D1 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1542 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D2 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1503 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D3 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1512 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D4 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1118 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D5 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1099 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D6 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1294 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D7 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1141 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D8 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=840 seqs=2 b2b=0 loads=1/26 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D9 SEED=1 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1698 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
-RTL CFG=FULL CASE=D10 SEED=1 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3528 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
-RTL CFG=FULL CASE=D11 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1371 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D12 SEED=1 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=1 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1023 seqs=3 b2b=1 loads=0/1 loads-iso=0 tag-init-iso=379
-RTL CFG=FULL CASE=D13 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=3 foreign=0 sram-in-iso=3 cycles=797 seqs=1 b2b=0 loads=64/1 loads-iso=1 tag-init-iso=108
-RTL CFG=FULL CASE=D1 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1542 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D2 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1503 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D3 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1512 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D4 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1118 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D5 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1099 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D6 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1294 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D7 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1141 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D8 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=839 seqs=2 b2b=0 loads=1/25 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D9 SEED=2 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1695 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
-RTL CFG=FULL CASE=D10 SEED=2 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3530 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
-RTL CFG=FULL CASE=D11 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1371 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D12 SEED=2 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=1 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1023 seqs=3 b2b=1 loads=0/1 loads-iso=0 tag-init-iso=379
-RTL CFG=FULL CASE=D13 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=3 foreign=0 sram-in-iso=3 cycles=797 seqs=1 b2b=0 loads=64/1 loads-iso=1 tag-init-iso=108
-RTL CFG=FULL CASE=D1 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1542 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D2 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1503 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D3 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1512 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D4 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1118 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D5 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1099 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D6 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1294 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=D7 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1141 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D8 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=846 seqs=2 b2b=0 loads=1/24 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D9 SEED=3 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1701 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
-RTL CFG=FULL CASE=D10 SEED=3 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3531 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
-RTL CFG=FULL CASE=D11 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1371 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
-RTL CFG=FULL CASE=D12 SEED=3 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=1 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1023 seqs=3 b2b=1 loads=0/1 loads-iso=0 tag-init-iso=379
-RTL CFG=FULL CASE=D13 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=3 foreign=0 sram-in-iso=3 cycles=797 seqs=1 b2b=0 loads=64/1 loads-iso=1 tag-init-iso=108
-RTL CFG=FULL CASE=R SEED=1 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=19 lost-dirty=20 foreign=10 sram-in-iso=2 cycles=3688 seqs=6 b2b=0 loads=2/19 loads-iso=0 tag-init-iso=648
-RTL CFG=FULL CASE=R SEED=2 CTRL=rtl : RESULT: PASS  probes=17 gate-acks=16 lost-dirty=23 foreign=6 sram-in-iso=2 cycles=3527 seqs=5 b2b=0 loads=7/25 loads-iso=0 tag-init-iso=590
-RTL CFG=FULL CASE=R SEED=3 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=13 lost-dirty=20 foreign=5 sram-in-iso=3 cycles=3627 seqs=5 b2b=0 loads=0/23 loads-iso=0 tag-init-iso=540
-RTL CFG=FULL CASE=R SEED=4 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=17 lost-dirty=19 foreign=3 sram-in-iso=1 cycles=3819 seqs=6 b2b=0 loads=3/20 loads-iso=0 tag-init-iso=649
-RTL CFG=FULL CASE=R SEED=5 CTRL=rtl : RESULT: PASS  probes=15 gate-acks=12 lost-dirty=13 foreign=5 sram-in-iso=1 cycles=3354 seqs=6 b2b=0 loads=1/20 loads-iso=0 tag-init-iso=649
-RTL CFG=FULL CASE=R SEED=6 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=8 lost-dirty=12 foreign=1 sram-in-iso=3 cycles=3219 seqs=5 b2b=0 loads=1/24 loads-iso=0 tag-init-iso=541
-RTL CFG=FULL CASE=R SEED=7 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=16 lost-dirty=16 foreign=4 sram-in-iso=1 cycles=4116 seqs=6 b2b=0 loads=1/19 loads-iso=0 tag-init-iso=706
-RTL CFG=FULL CASE=R SEED=8 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=9 lost-dirty=21 foreign=5 sram-in-iso=1 cycles=3852 seqs=6 b2b=0 loads=0/19 loads-iso=0 tag-init-iso=649
-RTL CFG=FULL CASE=R SEED=9 CTRL=rtl : RESULT: PASS  probes=17 gate-acks=13 lost-dirty=24 foreign=3 sram-in-iso=1 cycles=3840 seqs=6 b2b=0 loads=1/27 loads-iso=0 tag-init-iso=690
-RTL CFG=FULL CASE=R SEED=10 CTRL=rtl : RESULT: PASS  probes=16 gate-acks=11 lost-dirty=21 foreign=4 sram-in-iso=1 cycles=4120 seqs=6 b2b=0 loads=5/24 loads-iso=0 tag-init-iso=697
-RTL CFG=FULL CASE=D1 SEED=1 CTRL=model : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1542 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=R SEED=1 CTRL=model : RESULT: PASS  probes=20 gate-acks=19 lost-dirty=20 foreign=10 sram-in-iso=2 cycles=3688 seqs=6 b2b=0 loads=2/19 loads-iso=0 tag-init-iso=648
-RTL CFG=FULL CASE=D1 SEED=2 CTRL=model : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1542 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=R SEED=2 CTRL=model : RESULT: PASS  probes=17 gate-acks=16 lost-dirty=23 foreign=6 sram-in-iso=2 cycles=3527 seqs=5 b2b=0 loads=7/25 loads-iso=0 tag-init-iso=590
-RTL CFG=FULL CASE=D1 SEED=3 CTRL=model : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1542 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
-RTL CFG=FULL CASE=R SEED=3 CTRL=model : RESULT: PASS  probes=20 gate-acks=13 lost-dirty=20 foreign=5 sram-in-iso=3 cycles=3627 seqs=5 b2b=0 loads=0/23 loads-iso=0 tag-init-iso=540
-RTL CFG=FULL CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D9 SEED=1 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D9 SEED=2 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=D9 SEED=3 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=FULL CASE=R SEED=1 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 297 phase 5]
-RTL CFG=FULL CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=FULL CASE=R SEED=2 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 358 phase 5]
-RTL CFG=FULL CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=FULL CASE=R SEED=3 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 360 phase 5]
-RTL CFG=FULL CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=FULL CASE=D1 SEED=1 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2965] %Error: cr_ctl_models.sv:342: Assertion failed in dcache_tb.ctl: [2965] CoreResetCtrl: XSCore reset without an isolation lead
-RTL CFG=FULL CASE=D1 SEED=2 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2965] %Error: cr_ctl_models.sv:342: Assertion failed in dcache_tb.ctl: [2965] CoreResetCtrl: XSCore reset without an isolation lead
-RTL CFG=FULL CASE=D1 SEED=3 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2965] %Error: cr_ctl_models.sv:342: Assertion failed in dcache_tb.ctl: [2965] CoreResetCtrl: XSCore reset without an isolation lead
-RTL CFG=FULL CASE=D10 SEED=1 CTRL=model+CTRL_MUTANT_ACK_IN_ISO : RESULT: FAIL ERROR ERROR K7: FULL: the gate took a Probe outside sReset / sRelease while isolated [cycle 302 phase 3]
-RTL CFG=FULL CASE=D10 SEED=2 CTRL=model+CTRL_MUTANT_ACK_IN_ISO : RESULT: FAIL ERROR ERROR K7: FULL: the gate took a Probe outside sReset / sRelease while isolated [cycle 302 phase 3]
-RTL CFG=FULL CASE=D10 SEED=3 CTRL=model+CTRL_MUTANT_ACK_IN_ISO : RESULT: FAIL ERROR ERROR K7: FULL: the gate took a Probe outside sReset / sRelease while isolated [cycle 302 phase 3]
-RTL CFG=KEEP CASE=D1 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=867 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D2 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=828 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D3 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=837 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D4 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=680 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D5 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=649 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D6 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=845 seqs=3 b2b=0 loads=1/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D7 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=691 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D8 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=632 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D9 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=950 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D10 SEED=1 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1623 seqs=8 b2b=0 loads=4/8 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D11 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=936 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D12 SEED=1 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=798 seqs=3 b2b=1 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D13 SEED=1 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=570 seqs=1 b2b=0 loads=67/0 loads-iso=1 tag-init-iso=0
-RTL CFG=KEEP CASE=D1 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=867 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D2 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=828 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D3 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=837 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D4 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=680 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D5 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=649 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D6 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=845 seqs=3 b2b=0 loads=1/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D7 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=691 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D8 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=632 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D9 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=947 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D10 SEED=2 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1621 seqs=8 b2b=0 loads=4/8 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D11 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=936 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D12 SEED=2 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=798 seqs=3 b2b=1 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D13 SEED=2 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=570 seqs=1 b2b=0 loads=67/0 loads-iso=1 tag-init-iso=0
-RTL CFG=KEEP CASE=D1 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=867 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D2 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=828 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D3 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=837 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D4 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=680 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D5 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=649 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D6 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=845 seqs=3 b2b=0 loads=1/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D7 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=691 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D8 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=636 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D9 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=953 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D10 SEED=3 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1627 seqs=8 b2b=0 loads=4/8 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D11 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=936 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D12 SEED=3 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=798 seqs=3 b2b=1 loads=2/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D13 SEED=3 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=570 seqs=1 b2b=0 loads=67/0 loads-iso=1 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=1 CTRL=rtl : RESULT: PASS  probes=10 gate-acks=5 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2307 seqs=5 b2b=0 loads=29/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=2 CTRL=rtl : RESULT: PASS  probes=14 gate-acks=6 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2195 seqs=6 b2b=0 loads=24/8 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=3 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2581 seqs=6 b2b=0 loads=30/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=4 CTRL=rtl : RESULT: PASS  probes=19 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2681 seqs=6 b2b=0 loads=34/3 loads-iso=0 tag-init-iso=109
-RTL CFG=KEEP CASE=R SEED=5 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=6 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2331 seqs=6 b2b=0 loads=20/10 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=6 CTRL=rtl : RESULT: PASS  probes=9 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2096 seqs=6 b2b=0 loads=28/9 loads-iso=0 tag-init-iso=109
-RTL CFG=KEEP CASE=R SEED=7 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=8 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2338 seqs=6 b2b=0 loads=21/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=8 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2471 seqs=6 b2b=0 loads=23/8 loads-iso=0 tag-init-iso=38
-RTL CFG=KEEP CASE=R SEED=9 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2021 seqs=5 b2b=0 loads=20/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=10 CTRL=rtl : RESULT: PASS  probes=16 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2872 seqs=6 b2b=0 loads=36/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D1 SEED=1 CTRL=model : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=867 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=1 CTRL=model : RESULT: PASS  probes=10 gate-acks=5 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2307 seqs=5 b2b=0 loads=29/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D1 SEED=2 CTRL=model : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=867 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=2 CTRL=model : RESULT: PASS  probes=14 gate-acks=6 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2195 seqs=6 b2b=0 loads=24/8 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D1 SEED=3 CTRL=model : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=867 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=R SEED=3 CTRL=model : RESULT: PASS  probes=13 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2581 seqs=6 b2b=0 loads=30/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D9 SEED=1 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D9 SEED=2 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=D9 SEED=3 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3025] %Error: cr_ctl_models.sv:343: Assertion failed in dcache_tb.ctl: [3025] CoreResetCtrl: TileLink traffic between XSCore and L2 while XSCore is isolated
-RTL CFG=KEEP CASE=R SEED=1 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 297 phase 5]
-RTL CFG=KEEP CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=KEEP CASE=R SEED=2 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 358 phase 5]
-RTL CFG=KEEP CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=KEEP CASE=R SEED=3 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 360 phase 5]
-RTL CFG=KEEP CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=KEEP CASE=D1 SEED=1 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2965] %Error: cr_ctl_models.sv:342: Assertion failed in dcache_tb.ctl: [2965] CoreResetCtrl: XSCore reset without an isolation lead
-RTL CFG=KEEP CASE=D1 SEED=2 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2965] %Error: cr_ctl_models.sv:342: Assertion failed in dcache_tb.ctl: [2965] CoreResetCtrl: XSCore reset without an isolation lead
-RTL CFG=KEEP CASE=D1 SEED=3 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2965] %Error: cr_ctl_models.sv:342: Assertion failed in dcache_tb.ctl: [2965] CoreResetCtrl: XSCore reset without an isolation lead
-RTL CFG=KEEP CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_LATE_FREEZE : RESULT: FAIL ERROR ERROR K5: KEEP: array access while isolated (boundary=1 tag-mem=1 data-mem=1) [cycle 390 phase 3]
-RTL CFG=KEEP CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_LATE_FREEZE : RESULT: FAIL ERROR ERROR K5: KEEP: array access while isolated (boundary=1 tag-mem=1 data-mem=1) [cycle 390 phase 3]
-RTL CFG=KEEP CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_LATE_FREEZE : RESULT: FAIL ERROR ERROR K5: KEEP: array access while isolated (boundary=1 tag-mem=1 data-mem=1) [cycle 390 phase 3]
-RTL CFG=KEEP+ISO2 CASE=D8 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=634 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D9 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=954 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D10 SEED=1 CTRL=rtl : RESULT: PASS  probes=10 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1969 seqs=10 b2b=0 loads=5/10 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D13 SEED=1 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=571 seqs=1 b2b=0 loads=67/0 loads-iso=2 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D8 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=634 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D9 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=951 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D10 SEED=2 CTRL=rtl : RESULT: PASS  probes=10 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1971 seqs=10 b2b=0 loads=5/10 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D13 SEED=2 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=571 seqs=1 b2b=0 loads=67/0 loads-iso=2 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D8 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=638 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D9 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=957 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D10 SEED=3 CTRL=rtl : RESULT: PASS  probes=10 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1975 seqs=10 b2b=0 loads=5/10 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=D13 SEED=3 CTRL=rtl : RESULT: PASS  probes=1 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=571 seqs=1 b2b=0 loads=67/0 loads-iso=2 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=1 CTRL=rtl : RESULT: PASS  probes=10 gate-acks=5 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2311 seqs=5 b2b=0 loads=29/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=2 CTRL=rtl : RESULT: PASS  probes=14 gate-acks=6 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2200 seqs=6 b2b=0 loads=24/8 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=3 CTRL=rtl : RESULT: PASS  probes=15 gate-acks=3 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2501 seqs=6 b2b=0 loads=28/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=4 CTRL=rtl : RESULT: PASS  probes=19 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2686 seqs=6 b2b=0 loads=34/3 loads-iso=0 tag-init-iso=110
-RTL CFG=KEEP+ISO2 CASE=R SEED=5 CTRL=rtl : RESULT: PASS  probes=16 gate-acks=4 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2371 seqs=6 b2b=0 loads=26/9 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=6 CTRL=rtl : RESULT: PASS  probes=9 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2101 seqs=6 b2b=0 loads=28/9 loads-iso=0 tag-init-iso=110
-RTL CFG=KEEP+ISO2 CASE=R SEED=7 CTRL=rtl : RESULT: PASS  probes=20 gate-acks=8 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2342 seqs=6 b2b=0 loads=21/4 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=8 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2476 seqs=6 b2b=0 loads=23/8 loads-iso=0 tag-init-iso=38
-RTL CFG=KEEP+ISO2 CASE=R SEED=9 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2025 seqs=5 b2b=0 loads=20/0 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=10 CTRL=rtl : RESULT: PASS  probes=16 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2844 seqs=6 b2b=0 loads=36/3 loads-iso=0 tag-init-iso=0
-RTL CFG=KEEP+ISO2 CASE=R SEED=1 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 297 phase 5]
-RTL CFG=KEEP+ISO2 CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=KEEP+ISO2 CASE=R SEED=2 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 358 phase 5]
-RTL CFG=KEEP+ISO2 CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-RTL CFG=KEEP+ISO2 CASE=R SEED=3 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 360 phase 5]
-RTL CFG=KEEP+ISO2 CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_NO_REQ_IN_ISO : RESULT: FAIL ERROR ERROR TB: phase derived from the outputs (5) differs from the model state (3) [cycle 390 phase 5]
-rtl_dcache: runs=132 pass=132 fail=0 mutant-runs=48 caught=48
+RTL CFG=FULL CASE=D1 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1539 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D2 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1500 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D3 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1509 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D4 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1116 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D5 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1097 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D6 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1291 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D7 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1137 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=836 seqs=2 b2b=0 loads=1/26 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D9 SEED=1 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1690 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
+RTL CFG=FULL CASE=D10 SEED=1 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3512 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
+RTL CFG=FULL CASE=D11 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1367 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D12 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=1964 seqs=4 b2b=3 loads=0/4 loads-iso=0 tag-init-iso=747
+RTL CFG=FULL CASE=D13 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=5 foreign=0 sram-in-iso=3 cycles=856 seqs=1 b2b=0 loads=64/3 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D14 SEED=1 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=7 lost-dirty=1 foreign=0 sram-in-iso=0 cycles=1042 seqs=1 b2b=0 loads=0/2 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D15 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1425 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D16 SEED=1 CTRL=rtl : RESULT: PASS  probes=6 gate-acks=6 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1417 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D1 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1539 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D2 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1500 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D3 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1509 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D4 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1116 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D5 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1097 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D6 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1291 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D7 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1137 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D8 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=835 seqs=2 b2b=0 loads=1/25 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D9 SEED=2 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1687 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
+RTL CFG=FULL CASE=D10 SEED=2 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3514 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
+RTL CFG=FULL CASE=D11 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1367 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D12 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=1964 seqs=4 b2b=3 loads=0/4 loads-iso=0 tag-init-iso=747
+RTL CFG=FULL CASE=D13 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=5 foreign=0 sram-in-iso=3 cycles=856 seqs=1 b2b=0 loads=64/3 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D14 SEED=2 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=7 lost-dirty=1 foreign=0 sram-in-iso=0 cycles=1042 seqs=1 b2b=0 loads=0/2 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D15 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1425 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D16 SEED=2 CTRL=rtl : RESULT: PASS  probes=6 gate-acks=6 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1417 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D1 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1539 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D2 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1500 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D3 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1509 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D4 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1116 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D5 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1097 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D6 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1291 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D7 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1137 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D8 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=842 seqs=2 b2b=0 loads=1/24 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D9 SEED=3 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1693 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
+RTL CFG=FULL CASE=D10 SEED=3 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3515 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
+RTL CFG=FULL CASE=D11 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1367 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D12 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=1964 seqs=4 b2b=3 loads=0/4 loads-iso=0 tag-init-iso=747
+RTL CFG=FULL CASE=D13 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=5 foreign=0 sram-in-iso=3 cycles=856 seqs=1 b2b=0 loads=64/3 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D14 SEED=3 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=7 lost-dirty=1 foreign=0 sram-in-iso=0 cycles=1042 seqs=1 b2b=0 loads=0/2 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D15 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1425 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D16 SEED=3 CTRL=rtl : RESULT: PASS  probes=6 gate-acks=6 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1417 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=R SEED=1 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=8 lost-dirty=13 foreign=3 sram-in-iso=0 cycles=2717 seqs=5 b2b=0 loads=0/15 loads-iso=0 tag-init-iso=598
+RTL CFG=FULL CASE=R SEED=2 CTRL=rtl : RESULT: PASS  probes=16 gate-acks=12 lost-dirty=13 foreign=2 sram-in-iso=0 cycles=3552 seqs=5 b2b=1 loads=0/14 loads-iso=0 tag-init-iso=718
+RTL CFG=FULL CASE=R SEED=3 CTRL=rtl : RESULT: PASS  probes=21 gate-acks=17 lost-dirty=10 foreign=0 sram-in-iso=2 cycles=3427 seqs=5 b2b=1 loads=1/22 loads-iso=0 tag-init-iso=644
+RTL CFG=FULL CASE=R SEED=4 CTRL=rtl : RESULT: PASS  probes=25 gate-acks=21 lost-dirty=17 foreign=1 sram-in-iso=0 cycles=3224 seqs=4 b2b=3 loads=1/13 loads-iso=0 tag-init-iso=745
+RTL CFG=FULL CASE=R SEED=5 CTRL=rtl : RESULT: PASS  probes=9 gate-acks=8 lost-dirty=10 foreign=2 sram-in-iso=0 cycles=2584 seqs=3 b2b=3 loads=1/8 loads-iso=0 tag-init-iso=686
+RTL CFG=FULL CASE=R SEED=6 CTRL=rtl : RESULT: PASS  probes=11 gate-acks=6 lost-dirty=11 foreign=3 sram-in-iso=0 cycles=2791 seqs=5 b2b=0 loads=4/22 loads-iso=0 tag-init-iso=541
+RTL CFG=FULL CASE=R SEED=7 CTRL=rtl : RESULT: PASS  probes=23 gate-acks=20 lost-dirty=24 foreign=6 sram-in-iso=2 cycles=4096 seqs=6 b2b=1 loads=3/18 loads-iso=0 tag-init-iso=751
+RTL CFG=FULL CASE=R SEED=8 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=8 lost-dirty=12 foreign=1 sram-in-iso=0 cycles=3032 seqs=5 b2b=2 loads=1/21 loads-iso=0 tag-init-iso=745
+RTL CFG=FULL CASE=R SEED=9 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=6 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=2657 seqs=4 b2b=2 loads=0/20 loads-iso=0 tag-init-iso=704
+RTL CFG=FULL CASE=R SEED=10 CTRL=rtl : RESULT: PASS  probes=18 gate-acks=16 lost-dirty=11 foreign=3 sram-in-iso=0 cycles=3429 seqs=5 b2b=2 loads=1/17 loads-iso=0 tag-init-iso=750
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=model : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=836 seqs=2 b2b=0 loads=1/26 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D12 SEED=1 CTRL=model : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=1964 seqs=4 b2b=3 loads=0/4 loads-iso=0 tag-init-iso=747
+RTL CFG=FULL CASE=D14 SEED=1 CTRL=model : RESULT: PASS  probes=39 gate-acks=7 lost-dirty=1 foreign=0 sram-in-iso=0 cycles=1042 seqs=1 b2b=0 loads=0/2 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=R SEED=1 CTRL=model : RESULT: PASS  probes=8 gate-acks=8 lost-dirty=13 foreign=3 sram-in-iso=0 cycles=2717 seqs=5 b2b=0 loads=0/15 loads-iso=0 tag-init-iso=598
+RTL CFG=KEEP CASE=D1 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=864 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D2 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=825 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D3 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=834 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D4 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=678 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D5 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=647 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D6 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=842 seqs=3 b2b=0 loads=1/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D7 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=687 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D8 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=628 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D9 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=942 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D10 SEED=1 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1607 seqs=8 b2b=0 loads=4/8 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D11 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=932 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D12 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1307 seqs=4 b2b=3 loads=7/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D13 SEED=1 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=647 seqs=1 b2b=0 loads=69/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D14 SEED=1 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=841 seqs=1 b2b=0 loads=5/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D15 SEED=1 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=990 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D16 SEED=1 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1196 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D1 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=864 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D2 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=825 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D3 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=834 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D4 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=678 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D5 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=647 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D6 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=842 seqs=3 b2b=0 loads=1/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D7 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=687 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D8 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=628 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D9 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=939 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D10 SEED=2 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1605 seqs=8 b2b=0 loads=4/8 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D11 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=932 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D12 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1307 seqs=4 b2b=3 loads=7/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D13 SEED=2 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=647 seqs=1 b2b=0 loads=69/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D14 SEED=2 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=841 seqs=1 b2b=0 loads=5/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D15 SEED=2 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=990 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D16 SEED=2 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1196 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D1 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=864 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D2 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=825 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D3 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=834 seqs=3 b2b=0 loads=3/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D4 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=678 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D5 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=647 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D6 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=842 seqs=3 b2b=0 loads=1/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D7 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=687 seqs=2 b2b=0 loads=2/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D8 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=632 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D9 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=945 seqs=4 b2b=0 loads=2/4 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D10 SEED=3 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1611 seqs=8 b2b=0 loads=4/8 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D11 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=932 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D12 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1307 seqs=4 b2b=3 loads=7/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D13 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=647 seqs=1 b2b=0 loads=69/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D14 SEED=3 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=841 seqs=1 b2b=0 loads=5/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D15 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=990 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D16 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=2 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1196 seqs=2 b2b=0 loads=11/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=1 CTRL=rtl : RESULT: PASS  probes=6 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1490 seqs=4 b2b=0 loads=20/3 loads-iso=0 tag-init-iso=165
+RTL CFG=KEEP CASE=R SEED=2 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1954 seqs=5 b2b=3 loads=16/1 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=3 CTRL=rtl : RESULT: PASS  probes=17 gate-acks=6 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2256 seqs=5 b2b=1 loads=21/4 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=4 CTRL=rtl : RESULT: PASS  probes=15 gate-acks=4 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2378 seqs=4 b2b=3 loads=35/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=5 CTRL=rtl : RESULT: PASS  probes=5 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1767 seqs=5 b2b=1 loads=16/6 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=6 CTRL=rtl : RESULT: PASS  probes=5 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1944 seqs=5 b2b=2 loads=22/6 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=7 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=3 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2452 seqs=6 b2b=1 loads=22/6 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=8 CTRL=rtl : RESULT: PASS  probes=10 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2181 seqs=6 b2b=1 loads=26/5 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=9 CTRL=rtl : RESULT: PASS  probes=12 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=2021 seqs=5 b2b=1 loads=24/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=10 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1707 seqs=4 b2b=2 loads=27/5 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D8 SEED=1 CTRL=model : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=628 seqs=2 b2b=0 loads=1/2 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D12 SEED=1 CTRL=model : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1307 seqs=4 b2b=3 loads=7/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=D14 SEED=1 CTRL=model : RESULT: PASS  probes=39 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=841 seqs=1 b2b=0 loads=5/0 loads-iso=0 tag-init-iso=0
+RTL CFG=KEEP CASE=R SEED=1 CTRL=model : RESULT: PASS  probes=6 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1490 seqs=4 b2b=0 loads=20/3 loads-iso=0 tag-init-iso=165
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D9 SEED=1 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D9 SEED=2 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D9 SEED=3 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D15 SEED=1 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=FULL CASE=D15 SEED=2 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=FULL CASE=D15 SEED=3 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=FULL CASE=D7 SEED=1 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=FULL CASE=D7 SEED=2 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=FULL CASE=D7 SEED=3 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=FULL CASE=D1 SEED=1 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=FULL CASE=D1 SEED=2 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=FULL CASE=D1 SEED=3 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=FULL CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=FULL CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=FULL CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=FULL CASE=D13 SEED=1 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=FULL CASE=D13 SEED=2 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=FULL CASE=D13 SEED=3 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=FULL CASE=D14 SEED=1 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=FULL CASE=D14 SEED=2 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=FULL CASE=D14 SEED=3 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=FULL CASE=D12 SEED=1 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 820 phase 0]
+RTL CFG=FULL CASE=D12 SEED=2 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 820 phase 0]
+RTL CFG=FULL CASE=D12 SEED=3 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 820 phase 0]
+RTL CFG=KEEP CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D9 SEED=1 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D9 SEED=2 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D9 SEED=3 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=KEEP CASE=D15 SEED=1 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=KEEP CASE=D15 SEED=2 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=KEEP CASE=D15 SEED=3 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=KEEP CASE=D7 SEED=1 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=KEEP CASE=D7 SEED=2 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=KEEP CASE=D7 SEED=3 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=KEEP CASE=D1 SEED=1 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=KEEP CASE=D1 SEED=2 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=KEEP CASE=D1 SEED=3 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=KEEP CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=KEEP CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=KEEP CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=KEEP CASE=D13 SEED=1 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=KEEP CASE=D13 SEED=2 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=KEEP CASE=D13 SEED=3 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=KEEP CASE=D14 SEED=1 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=KEEP CASE=D14 SEED=2 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=KEEP CASE=D14 SEED=3 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=KEEP CASE=D12 SEED=1 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 595 phase 0]
+RTL CFG=KEEP CASE=D12 SEED=2 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 595 phase 0]
+RTL CFG=KEEP CASE=D12 SEED=3 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 595 phase 0]
+RTL CFG=KEEP CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_LATE_FREEZE : RESULT: FAIL ERROR ERROR K5: KEEP: array access while isolated (boundary=1 tag-mem=1 data-mem=1) [cycle 421 phase 3]
+RTL CFG=KEEP CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_LATE_FREEZE : RESULT: FAIL ERROR ERROR K5: KEEP: array access while isolated (boundary=1 tag-mem=1 data-mem=1) [cycle 421 phase 3]
+RTL CFG=KEEP CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_LATE_FREEZE : RESULT: FAIL ERROR ERROR K5: KEEP: array access while isolated (boundary=1 tag-mem=1 data-mem=1) [cycle 421 phase 3]
+rtl_dcache: runs=124 pass=124 fail=0 mutant-runs=63 caught=63

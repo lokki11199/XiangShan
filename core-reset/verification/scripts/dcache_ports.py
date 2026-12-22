@@ -26,7 +26,7 @@ def read_params(path):
             if m:
                 P[m.group(1)] = int(m.group(2))
     need = ("NSETS", "NWAYS", "BLOCK_BYTES", "BEAT_BYTES", "SRC_BITS", "SNK_BITS", "ADDR_BITS", "SIZE_BITS",
-            "PADDR_BITS", "REQ_ID_BITS", "QUAD_BITS")
+            "PADDR_BITS", "REQ_ID_BITS", "QUAD_BITS", "KEEP")
     miss = [k for k in need if k not in P]
     if miss:
         raise SystemExit("params.svh lacks %s" % ", ".join(miss))
@@ -45,8 +45,10 @@ def table(P):
 
     # reset tree and controller side
     i("core_reset"); o("core_in_reset")
-    i("quiesce_req"); i("quiesce_freeze"); o("quiesce_done"); o("quiesce_idle"); o("quiesce_alive")
-    i("gate_block"); i("gate_holdB"); i("gate_ackB"); i("gate_isolate"); o("gate_quiet")
+    i("gate_block"); i("gate_isolate"); o("gate_quiet")
+    i("l1_reset_block"); o("l1_reset_missIdle"); o("l1_reset_idle")
+    if P["KEEP"]:
+        i("l1_reset_freeze")
     # store
     i("st_req_valid"); o("st_req_ready"); i("st_req_addr", P["PADDR_BITS"])
     i("st_req_data", P["BLOCK_BYTES"] * 8); i("st_req_mask", P["BLOCK_BYTES"]); i("st_req_id", P["REQ_ID_BITS"])

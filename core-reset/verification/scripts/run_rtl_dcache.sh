@@ -1,5 +1,5 @@
 #!/bin/bash
-# RTL test of the real DCache with the real gate and the controller (TESTPLAN section 5).
+# RTL test of the real DCache with the real gate and the controller (TESTPLAN section 6).
 #
 #   scripts/run_rtl_dcache.sh elab [full] [keep]        elaboration of the Chisel bench (elab/CoreResetDCacheHarness.scala)
 #                                                       into build/core_reset_elab/dcache_<full|keep>; both by default.
@@ -8,10 +8,11 @@
 #                                                       (scripts/dcache_ports.py check) and the probes (mem_probes.py).
 #   scripts/run_rtl_dcache.sh CFG CASE SEED [DEFINES]   one run; prints one line:
 #       RTL CFG=<cfg> CASE=<case> SEED=<n> CTRL=<rtl|model[+mutant]> : RESULT: PASS ...|FAIL ERROR ...
-#   CFG     FULL | KEEP | KEEP+ISO2 | FULL+ISO2   (ISO2: isoCycles = 2: controller CoreResetCtrl_*_iso2, define ISO2)
-#   CASE    D1 .. D13 | R
-#   DEFINES the controller model and its mutants, `+` separated, e.g. CTRL_MODEL+CTRL_MUTANT_LATE_FREEZE
-#           (CTRL_MODEL alone = model without a mutant); without CTRL_MODEL the RTL controller from rtl/ is used.
+#   CFG     FULL | KEEP
+#   CASE    D1 .. D16 | R
+#   DEFINES the controller model and its mutants, `+` separated, e.g. CTRL_MODEL+CTRL_MUTANT_LATE_FREEZE or
+#           CTRL_MODEL+WIRE_NO_BLOCK (CTRL_MODEL alone = model without a mutant); without CTRL_MODEL the RTL
+#           controller rtl/CoreResetCtrl.sv is used. The wiring (cr_tile_wire) is the model's in every run.
 # The Verilator build of one configuration (build/rtl_<cfg>[_<defines>]) is made once, under a lock (a second process
 # waits instead of building the same directory), and redone when a source is newer than the binary. Never from two
 # processes without the lock: do not remove it.
@@ -46,16 +47,15 @@ fi
 
 CFG=$1; CASE=$2; SEED=${3:-1}; DEFS=${4:-}
 [ -n "$CFG" ] && [ -n "$CASE" ] || { sed -n '2,20p' "$0"; exit 2; }
-BASE=${CFG%%+*}; ISO2=0; [ "$CFG" != "$BASE" ] && [ "${CFG#*+}" = ISO2 ] && ISO2=1
-case "$BASE" in FULL) T=full ;; KEEP) T=keep ;; *) echo "unknown CFG $CFG"; exit 2 ;; esac
-TAG=$T; [ $ISO2 = 1 ] && TAG=${T}_iso2
+case "$CFG" in FULL) T=full ;; KEEP) T=keep ;; *) echo "unknown CFG $CFG"; exit 2 ;; esac
+TAG=$T
 D=$ELAB/dcache_$T
 [ -f $D/params.svh ] || { echo "RTL CFG=$CFG CASE=$CASE SEED=$SEED : RESULT: FAIL ERROR no elaboration of the bench ($D); run: $0 elab"; exit 1; }
 
 MODEL=0; case "+$DEFS+" in *+CTRL_MODEL+*) MODEL=1 ;; esac
 if [ $MODEL = 1 ]; then CTRL="model"; [ -n "${DEFS#CTRL_MODEL}" ] && CTRL="model${DEFS#CTRL_MODEL}"; else CTRL=rtl; fi
 DEFLIST=$(echo "$DEFS" | tr '+' ' ')
-[ $ISO2 = 1 ] && DEFLIST="$DEFLIST ISO2"
+[ $T = keep ] && DEFLIST="$DEFLIST HAS_FREEZE"
 OBJ=build/rtl_${TAG}${DEFS:+_$DEFS}
 LOGDIR=build/rtl_logs; mkdir -p $LOGDIR build
 LOG=$LOGDIR/${TAG}_${CASE}_${SEED}${DEFS:+_$DEFS}.log
@@ -65,7 +65,7 @@ exec 9>$OBJ.lock
 flock 9
 SRC_TB="tb_rtl/rtl_l2.sv tb_rtl/dcache_tb.sv tb_rtl/dcache_drv.sv scripts/dcache_ports.py scripts/mem_probes.py"
 STALE=0
-for f in $SRC_TB $D/params.svh $(ls $D/*.sv $D/*.v 2>/dev/null) $(ls rtl/CoreResetCtrl_*.sv 2>/dev/null) model/cr_ctl_models.sv; do
+for f in $SRC_TB $D/params.svh $(ls $D/*.sv $D/*.v 2>/dev/null) rtl/CoreResetCtrl.sv model/cr_ctl_models.sv; do
   [ -f "$f" ] && [ "$f" -nt $OBJ/Vdcache_tb ] && STALE=1
 done
 if [ ! -x $OBJ/Vdcache_tb ] || [ $STALE = 1 ]; then
@@ -80,12 +80,13 @@ if [ ! -x $OBJ/Vdcache_tb ] || [ $STALE = 1 ]; then
   python3 scripts/mem_probes.py $D $T $OBJ/inc/mem_probes.svh > $OBJ/probes.log 2>&1 ||
     { cat $OBJ/probes.log; echo "RTL CFG=$CFG CASE=$CASE SEED=$SEED CTRL=$CTRL : RESULT: FAIL ERROR no memory probes (K5 would be empty)"; exit 1; }
   mkdir -p tb_rtl/gen; cp $OBJ/inc/mem_probes.svh tb_rtl/gen/mem_probes_$T.svh
-  CTLMOD=CoreResetCtrl_$T; [ $ISO2 = 1 ] && CTLMOD=${CTLMOD}_iso2
+  CTLMOD=CoreResetCtrl
   # the single-file output ends with a marker and the list of inline black boxes (ClockGate.sv, whose module is in the file): cut it
   mkdir -p $OBJ/dut
   for f in $(ls $D/*.sv $D/*.v 2>/dev/null); do sed '/^\/\/ ----- 8< ----- FILE "firrtl_black_box_resource_files.f"/,$d' $f > $OBJ/dut/$(basename $f); done
   DUT_FILES=$(ls $OBJ/dut/*.sv $OBJ/dut/*.v 2>/dev/null)
-  if [ $MODEL = 1 ]; then CTL_FILES=model/cr_ctl_models.sv; CTL_DEF=; else CTL_FILES=rtl/$CTLMOD.sv; CTL_DEF=-DCTRL_MOD=$CTLMOD; fi
+  CTL_FILES=model/cr_ctl_models.sv      # cr_tile_wire (and cr_ctrl) in every run
+  if [ $MODEL = 1 ]; then CTL_DEF=; else CTL_FILES="$CTL_FILES rtl/$CTLMOD.sv"; CTL_DEF=-DCTRL_MOD=$CTLMOD; fi
   VDEFS=$(for d in $DEFLIST; do printf -- '-D%s ' "$d"; done)
   verilator --binary --timing --assert -j ${VJ:-4} -Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNUSEDSIGNAL \
     -Wno-UNUSEDPARAM -Wno-BLKSEQ -Wno-MULTIDRIVEN -Wno-CASEINCOMPLETE -Wno-PINMISSING -Wno-LATCH -Wno-UNOPTFLAT \
