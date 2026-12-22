@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Adds up the coverage lines of results_soak_<cfg>.log (v6: cr_txmon, cr_probe_sb, drain, iso, b2b, req-drop, full,
-triggers C1..C15, directed Probes of nine cases). Prints JSON (keys of TESTPLAN 4.6)."""
+triggers C1..C16, directed Probes of nine cases, release under a held Probe, request pulse in sRelease, stream
+of Probes). Prints JSON."""
 import re, sys, json
 log = sys.argv[1] if len(sys.argv) > 1 else 'results_soak.log'
 tot = {}
@@ -37,7 +38,16 @@ for line in open(log):
     elif line.startswith('probe-sb: ProbeAckData'):
         m = re.search(r'ProbeAckData=(\d+) clean-ProbeAck-from-T=(\d+).*dirty=(\d+) clean-T=(\d+) B=(\d+) \(toB (\d+)\)', line)
         for k, v in zip(['ProbeAckData', 'clean_from_T', 'hot_dirty', 'hot_cleanT', 'hot_B', 'hot_toB'], m.groups()): add('probe.' + k, v)
-    elif line.startswith(('iso:', 's18:', 'b2b:', 'req-drop:', 'full:')):
+    elif line.startswith('storm:'):
+        for k, v in re.findall(r'([\w-]+)=(\d+)', line):
+            if k == 'max-sQuiesce': tot['storm.max_sQuiesce'] = max(tot.get('storm.max_sQuiesce', 0), int(v))
+            else: add('storm.' + k.replace('-', '_'), v)
+    elif line.startswith('req-pulse-sRelease:'):
+        m = re.search(r'offsets=(\d+) of (\d+) second-resets=(\d+)', line)
+        add('req_pulse.offsets', m.group(1)); add('req_pulse.length', m.group(2)); add('req_pulse.second_resets', m.group(3))
+    elif line.startswith('directed: release-under-probe'):   # before the general 'directed:' line
+        for k, v in re.findall(r'([\w-]+)=(\d+)', line): add('dir.release_under_probe.' + k.replace('-', '_'), v)
+    elif line.startswith(('iso:', 's18:', 's27:', 'b2b:', 'rel-under-probe:', 'start-at-accept:', 'req-drop:', 'full:')):
         pre = line.split(':')[0].replace('-', '_')
         for k, v in re.findall(r'([\w-]+)=(\d+)', line): add(pre + '.' + k.replace('-', '_'), v)
     elif line.startswith('triggers hit:'):

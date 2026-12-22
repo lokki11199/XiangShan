@@ -7,6 +7,7 @@
 # The Verilator build of one configuration (build/obj_<defines>) is made once and redone in place when a source
 # file is newer than the binary; never build the same
 # configuration from two processes at the same time (build it first, then run in parallel).
+# BUILD_ONLY=1: build (or refresh) the binary and stop.
 set -e
 cd "$(dirname "$0")/.."
 . scripts/env.sh
@@ -20,5 +21,7 @@ if [ ! -x $OBJ/Vcr_tb ] || [ $STALE = 1 ]; then
   verilator --binary --timing ${TRACE_BUILD:+--trace} -j ${VJOBS:-2} -Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM \
     -Wno-BLKSEQ -Wno-MULTIDRIVEN -Wno-CASEINCOMPLETE $DEFS --top-module cr_tb -Mdir $OBJ \
     $SRC > $OBJ.log 2>&1 || { grep -E "%Error" $OBJ.log | head -40; exit 1; }
+  touch $OBJ/Vcr_tb      # verilator may keep the old binary: parallel runs must not see it as stale and rebuild
 fi
+[ -n "$BUILD_ONLY" ] && exit 0
 $OBJ/Vcr_tb +SCEN=$S +SEED=$SEED +verilator+seed+$SEED +verilator+rand+reset+2 $EXTRA

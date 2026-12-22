@@ -882,8 +882,11 @@ module cr_tb;
     end
     if (addr < 0 || (!same && other < 0)) begin n_c9_skip++; return; end
     tgt = same ? addr : other; expv = golden[tgt]; st0 = l1st[tgt]; a0 = n_ack[tgt]; s27_0 = n_s27;
-    rel_dly_ovr = 40; evict_addr = 4'(addr); evict_v = 1;
-    do begin @(negedge clk); i++; end while (!evict_ack && i < 200);
+    // evict_v is driven between clock edges: set right after a posedge it races with the DCache, which may take
+    // the line in that same edge, and evict_ack is then never seen
+    @(negedge clk); rel_dly_ovr = 40; evict_addr = 4'(addr); evict_v = 1; #1;
+    while (!evict_ack && i < 200) begin @(negedge clk); i++; end
+    if (!evict_ack) begin e_tb++; $display("[%0t] ERROR: case 9: the DCache did not release line %0d", $time, addr); evict_v = 0; rel_dly_ovr = 0; return; end
     @(negedge clk); evict_v = 0;
     while (!ra_any && i < 2000) begin @(posedge clk); i++; end
     if (!ra_any) begin e_tb++; $display("[%0t] ERROR: case 9: the Release of line %0d did not reach L2", $time, addr); rel_dly_ovr = 0; return; end
