@@ -794,7 +794,8 @@ Snoop, исполнитель останавливается и сообщает
 | `elab/xsnoctop_full.yml` | `EnablePowerDown: true` (уже есть; без него нет порта `l2_flush_en` для T2), `WFIClockGate` **не** добавлять (7.3) |
 | `elab/wfi_copy.yml` | новый (7.3) |
 | `elab/ident_ref_f2145ad.txt` | новый (8.2); `ident_ref_7b16188.txt` после этого не нужен |
-| `elab/CoreResetIdentElab.scala`, `xsnoctop_keep.yml` | не трогать |
+| `elab/CoreResetIdentElab.scala` | не трогать |
+| `elab/xsnoctop_keep.yml` | добавлено `EnablePowerDown: true`: без него в KEEP нет порта `l2_flush_en`, и часть T2 не выполнялась |
 | `elab/CoreResetNegElab.scala`, `CoreResetCL2Harness.scala` | новые (8.3, 9.2) |
 | `tb_rtl/dcache_tb.sv`, `dcache_drv.sv`, `rtl_l2.sv` | переделать (6.2) |
 | `tb_rtl/tile_iso_tb.sv`, `tile_iso_allow.txt` | переделать (7.1) |

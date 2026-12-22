@@ -1,3 +1,9 @@
-# T1 allow list of the tile isolation test (scripts/run_tile_iso.sh): one regex on a port name per line.
-# Every entry must name the DESIGN section that allows the change while the core is isolated.
-core_in_reset$    # DESIGN 2.4: core_in_reset = the reset of XSCore is asserted (sReset only), it changes inside the isolation
+# Allow list of the tile isolation test (scripts/run_tile_iso.sh): one regex on a port name per line. A name matched here
+# may be an output of XSCore outside the table of DESIGN 6.2, and may change on the tile side while the core is isolated.
+# Every entry names the DESIGN section that allows it. (TileLink data with its valid low needs no entry.)
+core_in_reset$              # DESIGN 2.4: core_in_reset = the reset of XSCore is asserted (sReset only), it changes inside the isolation
+core_reset_busy$            # DESIGN 2.4: busy itself
+l2_pmp_resp                 # DESIGN 6.2, exceptions: read by VBOP only behind resp.valid (masked)
+l2_tlb_req_resp_bits        # DESIGN 6.2, exceptions: read by VBOP only behind resp.valid (masked)
+power_down_en               # DESIGN 6.2, exceptions: not connected
+l1_reset_(missIdle|idle)$   # DESIGN 6.2, exceptions: read by CoreResetCtrl only, qualified by !isolate

@@ -1,23 +1,23 @@
 #!/bin/bash
-# Identity of the RTL with EnableCoreReset = false against upstream 7b16188 (TESTPLAN section 7).
+# Identity of the RTL with EnableCoreReset = false against upstream f2145ad (TESTPLAN 8.2, I1 and I2).
 #
-#   scripts/make_ident_ref.sh reference          the reference: temporary git worktree of 7b16188, elaboration of
+#   scripts/make_ident_ref.sh reference          the reference: temporary git worktree of f2145ad, elaboration of
 #                                                the DCacheWrapper bench and of the full XSNoCTop (XSNoCTopConfig,
-#                                                no YAML), manifests -> elab/ident_ref_7b16188.txt. Run once, WITH THE
+#                                                no YAML), manifests -> elab/ident_ref_f2145ad.txt. Run once, WITH THE
 #                                                USER'S PERMISSION (worktree, own mill out/ ~2 GB, ~30 min, ~9 GB RAM).
 #   scripts/make_ident_ref.sh remove-worktree    git worktree remove (only with the user's permission)
 #   scripts/make_ident_ref.sh head-dcache <dir>  the same DCacheWrapper bench on the current tree (HEAD, check I1);
 #                                                RTL in <dir>/ident_dcache, manifest on stdout
 #   scripts/make_ident_ref.sh determinism        two generations of the bench on one commit must give one manifest
 #
-# env: REF (worktree, default /tmp/ref7b16188), JVM_XMX (default 7G), COURSIER_REPOSITORIES (Maven mirror as in
-# mill_retry.sh). The RTL of the reference is not kept: elab/ident_ref_7b16188.txt holds its normalised manifest.
+# env: REF (worktree, default /tmp/ref_f2145ad), JVM_XMX (default 7G), COURSIER_REPOSITORIES (Maven mirror as in
+# mill_retry.sh). The RTL of the reference is not kept: elab/ident_ref_f2145ad.txt holds its normalised manifest.
 # The bench (elab/CoreResetIdentElab.scala) is copied into src/main/scala/xiangshan/ for the run and removed after.
 HERE=$(cd "$(dirname "$0")" && pwd)
 V=$(cd "$HERE/.." && pwd)
 ROOT=$(cd "$V/../.." && pwd)
-REF=${REF:-/tmp/ref7b16188}
-REF_COMMIT=7b16188
+REF=${REF:-/tmp/ref_f2145ad}
+REF_COMMIT=f2145ad
 BENCH=CoreResetIdentElab.scala
 export COURSIER_REPOSITORIES="${COURSIER_REPOSITORIES:-ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central}"
 
@@ -66,7 +66,7 @@ remove-worktree)
 
 reference)
   set -e
-  OUTFILE=$V/elab/ident_ref_7b16188.txt
+  OUTFILE=$V/elab/ident_ref_f2145ad.txt
   [ -e "$REF" ] && { echo "$REF exists: remove it first (remove-worktree) or set REF"; exit 2; }
   git -C "$ROOT" rev-parse --verify -q "$REF_COMMIT^{commit}" >/dev/null || { echo "no commit $REF_COMMIT"; exit 2; }
   git -C "$ROOT" worktree add --detach "$REF" "$REF_COMMIT"
