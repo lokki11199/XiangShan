@@ -1,6 +1,7 @@
 # XiangShan Kunminghu V2: сброс XSCore (ветка core-reset-v6)
 
-Форк `lokki11199/XiangShan`, ветка `core-reset-v6` от `kunminghu-v2` (7b16188). Задача: сброс только XSCore
+Форк `lokki11199/XiangShan`, ветка `core-reset-v6` от `kunminghu-v2`; **база патча с
+22.12.2026 — f2145ad** (до этого 7b16188; номера строк в DESIGN.md — ещё по 7b16188 и CoupledL2 55d8e69). Задача: сброс только XSCore
 (ядро + L1) по debug reset или запросу кластера, L2 и CHI работают. Две реализации L1D, выбор параметром:
 **по умолчанию — полный сброс L1D** (L1D пуста после сброса, гейт отвечает на Probe ProbeAck NtoN);
 **с параметром — сохранение L1D** (metaArray и нужная логика — в домене сброса тайла/L2, Probe держится).
@@ -41,6 +42,28 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 | 18.11.2026 | PDF v6 итоговый, 53 стр.; пакет `build/kmh_core_reset_v6.zip` (`core-reset/make_package.sh`, патч = `git diff 7b16188`, установка в копию 7b16188 — 16 файлов) | 0dac2ed, следующий |
 | 22.12.2026 | ревью кода и архитектуры (Opus 5.6 high): 0 critical/major, 5 minor (BEU, запрос в sRelease, `l2_flush_en`, выход из sQuiesce, `require`); решение пользователя — исправить и описать, сначала упростить патч | — |
 | 22.12.2026 | предложение по упрощениям и исправлениям — `core-reset/review/DESIGN_review_2.md`; принято пользователем целиком (924 → ~465 строк, 14 файлов); дальше DESIGN ред. 3 → код → ревью → тесты | ebef905 |
+| 22.12.2026 | DESIGN ред. 3; упрощённый патч (14 файлов, +498/−14), компиляция; ревью (Opus 5.6): 0 critical/major/minor, 5 nits (N1–N4 — текст в DESIGN есть, в `src/` ещё не внесены) | 9ded26bfd, 7b2edfc1d |
+| 22.12.2026 | TESTPLAN ред. 2; модели, формальная часть, стенд, миттеры; стенд `cl2_release` на RTL CoupledL2 (не запускался) | 025740e05, 3ad826c89, 6b0f7b2ed, 1d5a8cf15 |
+| 22.12.2026 | на базе 7b16188: I1 и I2 IDENTICAL; XSNoCTop full (с `EnablePowerDown`) и keep собраны; формально FULL: prove `rstCycles` 100 и 16 PASS, cover 14 из 14 | — |
+| 22.12.2026 | слияние свежей kunminghu-v2 (f2145ad, 89 коммитов, CoupledL2 88c39b9); изменённые строки патча прежние. Проверки на 7b16188 повторить на новой базе | a8deb921a |
+
+**Осталось (22.12.2026, работа прервана лимитами пользователя; по порядку):**
+1. Новая база: `xiangshan.compile`, N1–N4 в `src/`, отрицательные elaboration (`build/neg/*.yml`), сверка DESIGN с
+   CoupledL2 88c39b9 и `MissEntry.io.probe.block` (теперь `w_grantfirst`), `CHIQoSKey` в `CoreResetCL2Harness.scala`, 7b16188 → f2145ad в
+   скриптах (`make_ident_ref.sh`, `check.sh`, `make_package.sh`), TESTPLAN и генераторе PDF.
+2. **Вопрос пользователю:** `EnableCoreReset` вместе с новым upstream-ключом `EnableColdReset` (BEU и его буферы переживают
+   тёплый сброс). Сейчас побеждает наше подключение: BEU сбрасывается с ядром. Варианты: `require` или оставить.
+3. **Пробуждение из WFI** — проверить на копии исходников (решение пользователя 22.12.2026): в копии `msip_mux` / `mtip_mux`
+   (`top/XSNoCTop.scala`) берут `clintIntNode` самого XSNoCTop. Фикс в ветку **не вносить**, копию удалить.
+4. **Баг upstream `WFIClockGate`** — описать в итоговом PDF **красной врезкой**, и в сводке в начале, чтобы пользователь не
+   пропустил (его требование). Суть: `WFIClockGate: true` без сброса ядра роняет elaboration XSNoCTop (`XSNoCTop.scala:158` в
+   7b16188: «clintIntNodeOut[0] in XSTileWrap cannot be read»); те же строки в OpenXiangShan kunminghu-v2 f2145ad и
+   kunminghu-v3 d42c055 (прочитано, не собрано). В OpenXiangShan ничего не писать.
+5. Прогоны: formal (мутанты f, k, adapters), smoke, эквивалентность, `cl2_release`, код этапов 5–9 и 11 TESTPLAN, полный
+   набор, новые эталоны (утверждает пользователь), PDF, пакет.
+
+Память: лимит контейнера ~14 ГБ, firtool на XSNoCTop берёт ~8,5 ГБ, Chisel ~8,2 ГБ — запускать разными процессами
+(`FIRTOOL=/bin/false` у make, затем firtool отдельно).
 
 Решения пользователя 22.12.2026 (подробно — `core-reset/review/DESIGN_review_2.md`, C.7; заменяют прежние там, где
 расходятся): FULL — гейт отвечает NtoN уже с sIso; сбросы подряд — sRelease → sReset, B между ними не открывается;
@@ -143,8 +166,8 @@ elaboration v5 и `XSTop.fir` не хранить.
   только `origin core-reset-v6`).
 - Не коммитить: `.mill-jvm-opts`, `out/`, `build/`, стенд elaboration в `src/` (его место —
   `core-reset/verification/elab/`). Подмодули не менять.
-- `core-reset.patch` = `git diff 7b16188 HEAD --ignore-submodules -- src/` (16 файлов; ветка основана на
-  7b16188). Эти 16 файлов в c098f99 и 7b16188 совпадают, поэтому патч применяется к обеим ревизиям. **Не**
+- `core-reset.patch` = `git diff f2145ad HEAD --ignore-submodules -- src/` (14 файлов; база f2145ad влита 22.12.2026, при
+  следующем слиянии база меняется). К 7b16188 и c098f99 этот патч уже не применяется. **Не**
   `git diff c098f99 HEAD`: туда попадают изменения пяти upstream-коммитов после c098f99 (ошибка правила,
   исправлена 09.11.2026; на ней ошибся первый сбор пакета).
 - Коммиты: английский, стиль XiangShan, в конце `Co-Authored-By` и `Claude-Session`.
