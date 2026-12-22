@@ -63,8 +63,21 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
    пропустил (его требование). Суть: `WFIClockGate: true` без сброса ядра роняет elaboration XSNoCTop (`XSNoCTop.scala:158` в
    7b16188: «clintIntNodeOut[0] in XSTileWrap cannot be read»); те же строки в OpenXiangShan kunminghu-v2 f2145ad и
    kunminghu-v3 d42c055 (прочитано, не собрано). В OpenXiangShan ничего не писать.
-5. Прогоны: formal (мутанты f, k, adapters), smoke, эквивалентность, `cl2_release`, код этапов 5–9 и 11 TESTPLAN, полный
-   набор, новые эталоны (утверждает пользователь), PDF, пакет.
+5. Прогоны, по порядку: formal k с мутантами (`formal/run_formal.sh k`), `scripts/smoke.sh` (FULL и KEEP, SCEN 1–3, 5–10),
+   elaboration модулей и эквивалентность (4 миттера), `scripts/run_cl2.sh all`, код этапов 5–9 и 11 TESTPLAN, полный набор, новые
+   эталоны (утверждает пользователь), PDF, пакет.
+
+**Точка возобновления (22.12.2026, 14:05 UTC).** Всё закоммичено и запушено, фоновых процессов и субагентов нет.
+- Сделано на моделях ред. 3: formal f — prove 100 и 16 PASS, cover 14, мутанты 29/29 пойманы; adapters — prove PASS, 11/11;
+  k — только prove `rstCycles` 16 PASS. Файлы `results_formal_f.txt`, `results_formal_adapters.txt` — новые; остальные
+  `results_*`, `coverage_*`, `regress_summary.txt` и PDF — от прежнего дизайна, их числа не использовать.
+- Ни разу не запускались: smoke, эквивалентность, `cl2_release`, тест тайла и RTL-тест DCache на новом дизайне.
+- `src/` = патч `9ded26bfd` на базе f2145ad; без N1–N4 и ещё со сбросом BEU. Начать с пп. 1–2: один исполнитель Sonnet 5.6 на
+  `src/`, архитектор Opus 5.6 правит DESIGN и TESTPLAN, затем ревью диффа. Тексты N1–N4 — коммит 7b2edfc1d (diff DESIGN.md).
+- Отрицательные elaboration: `elab/neg_keep_no_enable.yml` (XSNoCTop) и `elab/neg_xstop.yml` (XSTop, `CONFIG=DefaultConfig`) обязаны упасть на
+  `require`; `elab/neg_wfi_only.yml` воспроизводит баг upstream. YAML полной сборки — `elab/xsnoctop_full.yml`, `xsnoctop_keep.yml`.
+- `build/` не в git и может пропасть вместе с контейнером: RTL там — от старой базы, жалеть не о чем.
+- Назначенное продолжение — 19:05 UTC. Прежних субагентов не ждать, создавать новых по этому файлу.
 
 Память: лимит контейнера ~14 ГБ, firtool на XSNoCTop берёт ~8,5 ГБ, Chisel ~8,2 ГБ — запускать разными процессами
 (`FIRTOOL=/bin/false` у make, затем firtool отдельно).

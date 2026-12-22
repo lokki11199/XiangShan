@@ -1,6 +1,7 @@
 #!/bin/bash
 # usage: scripts/run.sh SCEN SEED [DEFINE[+DEFINE...]] [extra plusargs]
-#   configuration: "" (FULL, the default), CFG_KEEP, ISO2 or CFG_KEEP+ISO2; mutants and options are defines joined with "+"
+#   SCEN 1..10 (tb/cr_tb.sv); VJOBS = jobs of the Verilator build (default 2)
+#   configuration: "" (FULL, the default) or CFG_KEEP; mutants and options are defines joined with "+"
 #   (e.g. CFG_KEEP+CTRL_MUTANT_LATE_FREEZE)
 #   TRACE_BUILD=1 scripts/run.sh 6 1 "" +VCD +VCD_TO=50000   -> build/wave.vcd
 # The Verilator build of one configuration (build/obj_<defines>) is made once and redone in place when a source
@@ -16,7 +17,7 @@ mkdir -p build
 SRC="model/cr_ctl_models.sv model/cr_dcache.sv model/cr_env_models.sv tb/cr_monitors.sv tb/cr_tb.sv"
 STALE=0; for f in $SRC; do [ $f -nt $OBJ/Vcr_tb ] && STALE=1; done
 if [ ! -x $OBJ/Vcr_tb ] || [ $STALE = 1 ]; then
-  verilator --binary --timing ${TRACE_BUILD:+--trace} -j 2 -Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM \
+  verilator --binary --timing ${TRACE_BUILD:+--trace} -j ${VJOBS:-2} -Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM \
     -Wno-BLKSEQ -Wno-MULTIDRIVEN -Wno-CASEINCOMPLETE $DEFS --top-module cr_tb -Mdir $OBJ \
     $SRC > $OBJ.log 2>&1 || { grep -E "%Error" $OBJ.log | head -40; exit 1; }
 fi
