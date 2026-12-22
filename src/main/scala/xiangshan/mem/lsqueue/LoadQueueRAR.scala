@@ -47,6 +47,9 @@ class LoadQueueRAR(implicit p: Parameters) extends XSModule
 
     // global
     val lqFull = Output(Bool())
+
+    // CSR controls
+    val csrCtrl = Flipped(new CustomCSRCtrlIO)
   })
 
   private val PartialPAddrStride: Int = 6
@@ -127,14 +130,15 @@ class LoadQueueRAR(implicit p: Parameters) extends XSModule
   val release1Cycle = io.release
   // val release2Cycle = RegNext(io.release)
   // val release2Cycle_dup_lsu = RegNext(io.release)
-  val release2Cycle = RegEnable(io.release, io.release.valid)
+  val release2Cycle = Wire(io.release.cloneType)
+  release2Cycle.bits := RegEnable(io.release.bits, io.release.valid)
   release2Cycle.valid := RegNext(io.release.valid)
   //val release2Cycle_dup_lsu = RegEnable(io.release, io.release.valid)
 
   // LoadQueueRAR enqueue condition:
   // There are still not completed load instructions before the current load instruction.
   // (e.g. "not completed" means that load instruction get the data or exception).
-  val canEnqueue = io.query.map(_.req.valid)
+  val canEnqueue = io.query.map(query => query.req.valid && !query.req.bits.isFrmMisAlignBuf)
   val cancelEnqueue = io.query.map(_.req.bits.uop.robIdx.needFlush(io.redirect))
   val hasNotWritebackedLoad = io.query.map(_.req.bits.uop.lqIdx).map(lqIdx => isAfter(lqIdx, io.ldWbPtr))
   val needEnqueue = canEnqueue.zip(hasNotWritebackedLoad).zip(cancelEnqueue).map { case ((v, r), c) => v && r && !c }
@@ -175,10 +179,8 @@ class LoadQueueRAR(implicit p: Parameters) extends XSModule
       //  So NC requests are not allowed to have RAR
       released(enqIndex) := enq.bits.is_nc || (
         enq.bits.data_valid &&
-        (release2Cycle.valid &&
-        enq.bits.paddr(PAddrBits-1, DCacheLineOffset) === release2Cycle.bits.paddr(PAddrBits-1, DCacheLineOffset) ||
-        release1Cycle.valid &&
-        enq.bits.paddr(PAddrBits-1, DCacheLineOffset) === release1Cycle.bits.paddr(PAddrBits-1, DCacheLineOffset))
+        (release2Cycle.valid && enq.bits.paddr(PAddrBits-1, DCacheLineOffset) === release2Cycle.bits.paddr(PAddrBits-1, DCacheLineOffset)
+        || release1Cycle.valid && enq.bits.paddr(PAddrBits-1, DCacheLineOffset) === release1Cycle.bits.paddr(PAddrBits-1, DCacheLineOffset))
       )
     }
     val debug_robIdx = enq.bits.uop.robIdx.asUInt
@@ -223,7 +225,7 @@ class LoadQueueRAR(implicit p: Parameters) extends XSModule
 
   // LoadQueueRAR Query
   // Load-to-Load violation check condition:
-  // 1. Physical address match by CAM port.
+  // 1. Physical address match by CAM port, or we're in TSO mode
   // 2. release or nc_with_data is set.
   // 3. Younger than current load instruction.
   val ldLdViolation = Wire(Vec(LoadPipelineWidth, Bool()))
@@ -238,7 +240,7 @@ class LoadQueueRAR(implicit p: Parameters) extends XSModule
     val matchMaskReg = Wire(Vec(LoadQueueRARSize, Bool()))
     for(i <- 0 until LoadQueueRARSize) {
       matchMaskReg(i) := (allocated(i) &
-                         paddrModule.io.releaseViolationMmask(w)(i) &
+                         (io.csrCtrl.tso_enable || paddrModule.io.releaseViolationMmask(w)(i)) &
                          robIdxMask(i) &&
                          released(i))
       }

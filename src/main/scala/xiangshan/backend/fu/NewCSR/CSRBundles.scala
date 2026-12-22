@@ -217,10 +217,21 @@ object CSRBundles {
     // Rename
     val fusion_enable = Output(Bool())
     val wfi_enable = Output(Bool())
+    // Sbuffer
+    val tso_enable = Output(Bool())
   }
 
   class SatpInfo(implicit p: Parameters) extends Bundle {
     val wen  = Bool()
     val mode = UInt(SatpMode.getWidth.W)
+  }
+
+  class InterruptState(implicit p: Parameters) extends Bundle {
+    val interruptVec = ValidIO(UInt(12.W))
+    val debug  = Bool()
+    val nmi    = Bool()
+    val irToHS = Bool()
+    val irToVS = Bool()
+    val virtualInterruptIsHvictlInject = Bool()
   }
 }

@@ -33,6 +33,7 @@ import xiangshan.backend.fu.FuType
 import xiangshan.mem.Bundles._
 import xiangshan.cache._
 import xiangshan.cache.{CMOReq, CMOResp, DCacheLineIO, DCacheWordIO, MemoryOpConstants}
+import xiangshan.cache.mmu.PointerMasking
 import difftest._
 import difftest.common.DifftestMem
 
@@ -263,6 +264,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   val cross16Byte = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // unaligned cross 16Byte boundary
   val pending = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // mmio pending: inst is an mmio inst, it will not be executed until it reachs the end of rob
   val nc = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // nc: inst is a nc inst
+  val pmTag16 = Reg(Vec(StoreQueueSize, Bool()))
   val mmio = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // mmio: inst is an mmio inst
   val memBackTypeMM = RegInit(VecInit(List.fill(StoreQueueSize)(false.B)))
   val prefetch = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // need prefetch when committing this store to sbuffer?
@@ -270,6 +272,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   val vecLastFlow = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // last uop the last flow of vector store instruction
   val vecMbCommit = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // vector store committed from merge buffer to rob
   val hasException = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // store has exception, should deq but not write sbuffer
+  def ncDeq(idx: UInt): Bool = nc(idx) && !hasException(idx)
   val waitStoreS2 = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // wait for mmio and exception result until store_s2
   // val vec_robCommit = Reg(Vec(StoreQueueSize, Bool())) // vector store committed by rob
   // val vec_secondInv = RegInit(VecInit(List.fill(StoreQueueSize)(false.B))) // Vector unit-stride, second entry is invalid
@@ -324,7 +327,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
     val dataBufferReadGo = dataBuffer.io.enq.map(enq =>
       enq.fire && enq.bits.sqNeedDeq && (enq.bits.sqPtr === rdataPtrExt(i))
     ).reduce(_ || _)
-    val ncReadGo = allocated(rdataPtrExt(i).value) && completed(rdataPtrExt(i).value) && nc(rdataPtrExt(i).value)
+    val ncReadGo = allocated(rdataPtrExt(i).value) && completed(rdataPtrExt(i).value) && ncDeq(rdataPtrExt(i).value)
     if (i == 0) {
       readyReadGoVec(i) := dataBufferReadGo || ncReadGo ||
         io.mmioStout.fire || io.vecmmioStout.fire
@@ -540,6 +543,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
 
       vaddrModule.io.waddr(i) := stWbIndex
       vaddrModule.io.wdata(i) := io.storeAddrIn(i).bits.vaddr
+      pmTag16(stWbIndex) := io.storeAddrIn(i).bits.pmTag16
       vaddrModule.io.wmask(i) := io.storeAddrIn(i).bits.mask
       vaddrModule.io.wlineflag(i) := io.storeAddrIn(i).bits.wlineflag
       vaddrModule.io.wen(i) := !io.storeAddrIn(i).bits.miss
@@ -866,8 +870,8 @@ class StoreQueue(implicit p: Parameters) extends XSModule
     }
     is(s_resp) {
       when(io.uncache.resp.fire && !io.uncache.resp.bits.nc) {
+        noPending := true.B
         when (!mmioIsCboZero) {
-          noPending := true.B
           mmioState := s_wb
         }.otherwise {
           cboZeroOffset := cboZeroOffset + 1.U
@@ -1017,6 +1021,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
     io.uncache.req.valid := false.B
 
     when (io.cmoOpReq.fire) {
+      pending(deqPtr) := false.B
       noPending := false.B
       mmioState := s_resp
     }
@@ -1108,7 +1113,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
 
   exceptionBuffer.io.storeAddrIn.last.valid := io.mmioStout.fire
   exceptionBuffer.io.storeAddrIn.last.bits := DontCare
-  exceptionBuffer.io.storeAddrIn.last.bits.fullva := vaddrModule.io.rdata.head
+  exceptionBuffer.io.storeAddrIn.last.bits.fullva := PointerMasking.clearTag16(vaddrModule.io.rdata.head, pmTag16(deqPtr))
   exceptionBuffer.io.storeAddrIn.last.bits.vaNeedExt := true.B
   exceptionBuffer.io.storeAddrIn.last.bits.uop := uncacheUop
 
@@ -1171,9 +1176,6 @@ class StoreQueue(implicit p: Parameters) extends XSModule
         }
       }
     }
-    when(isCommit && nc(ptr) && hasException(ptr)) {
-      completed(ptr) := true.B
-    }
   }
 
   commitCount := PopCount(commitVec)
@@ -1207,19 +1209,24 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   io.maControl.toStoreMisalignBuffer.sqPtr := rdataPtrExt(0)
   io.maControl.toStoreMisalignBuffer.doDeq := isCross4KPage && isCross4KPageCanDeq && dataBuffer.io.enq(0).fire
   io.maControl.toStoreMisalignBuffer.uop := uop(rdataPtrExt(0).value)
+  io.maControl.toStoreMisalignBuffer.cmtPtr := cmtPtrExt(0)
   for (i <- 0 until EnsbufferWidth) {
     val ptr = rdataPtrExt(i).value
     val mmioStall = if(i == 0) mmio(rdataPtrExt(0).value) else (mmio(rdataPtrExt(i).value) || mmio(rdataPtrExt(i-1).value))
-    val ncStall = if(i == 0) nc(rdataPtrExt(0).value) else (nc(rdataPtrExt(i).value) || nc(rdataPtrExt(i-1).value))
+    val ncStall = if(i == 0) ncDeq(rdataPtrExt(0).value) else (ncDeq(rdataPtrExt(i).value) || ncDeq(rdataPtrExt(i-1).value))
+    val previousVecLastFlow = if (i == 0) false.B else
+      isVec(rdataPtrExt(i-1).value) && vecLastFlow(rdataPtrExt(i-1).value)
     val exceptionValid = if(i == 0) hasException(rdataPtrExt(0).value) else {
-      hasException(rdataPtrExt(i).value) || (hasException(rdataPtrExt(i-1).value) && uop(rdataPtrExt(i).value).robIdx === uop(rdataPtrExt(i-1).value).robIdx)
+      hasException(rdataPtrExt(i).value) || (isVec(ptr) && isVec(rdataPtrExt(i-1).value) && !previousVecLastFlow &&
+        hasException(rdataPtrExt(i-1).value) && uop(rdataPtrExt(i).value).robIdx === uop(rdataPtrExt(i-1).value).robIdx)
     }
     val vecNotAllMask = dataModule.io.rdata(i).mask.orR
     // Vector instructions that prevent triggered exceptions from being written to the 'databuffer'.
-    val vecHasExceptionFlagValid = vecExceptionFlag.valid && isVec(ptr) && vecExceptionFlag.bits.robIdx === uop(ptr).robIdx
+    val vecHasExceptionFlagValid = vecExceptionFlag.valid && isVec(ptr) && vecExceptionFlag.bits.robIdx === uop(ptr).robIdx && !previousVecLastFlow
 
     val misalignToDataBufferValid = allocated(rdataPtrExt(0).value) && committed(rdataPtrExt(0).value) &&
-                                    (!isVec(rdataPtrExt(0).value) && allvalid(rdataPtrExt(0).value) || vecMbCommit(rdataPtrExt(0).value)) &&
+                                    (!isVec(rdataPtrExt(0).value) && (allvalid(rdataPtrExt(0).value) || hasException(rdataPtrExt(0).value)) ||
+                                      vecMbCommit(rdataPtrExt(0).value)) &&
                                     canDeqMisaligned && (!isCross4KPage || isCross4KPageCanDeq || hasException(rdataPtrExt(0).value))
     // Only the first interface can write unaligned directives.
     // Simplified design, even if the two ports have exceptions, but still only one unaligned dequeue.
@@ -1380,18 +1387,15 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   // If the last flow with an exception is the LastFlow of this instruction, the flag is not set.
   // compare robidx to select the last flow
   require(EnsbufferWidth == 2, "The vector store exception handle process only support EnsbufferWidth == 2 yet.")
-  val robidxEQ = dataBuffer.io.enq(0).fire && dataBuffer.io.enq(1).fire &&
-    uop(dataBuffer.io.enq(0).bits.sqPtr.value).robIdx === uop(dataBuffer.io.enq(1).bits.sqPtr.value).robIdx
-  val robidxNE = dataBuffer.io.enq(0).fire && dataBuffer.io.enq(1).fire && (
-    uop(dataBuffer.io.enq(0).bits.sqPtr.value).robIdx =/= uop(dataBuffer.io.enq(1).bits.sqPtr.value).robIdx
-  )
+  val sameVecInst = dataBuffer.io.enq(0).fire && dataBuffer.io.enq(1).fire &&
+    uop(dataBuffer.io.enq(0).bits.sqPtr.value).robIdx === uop(dataBuffer.io.enq(1).bits.sqPtr.value).robIdx &&
+    (!vecCommitHasExceptionLastFlow(0) || !dataBuffer.io.enq(0).bits.sqNeedDeq)
+  val differentVecInst = dataBuffer.io.enq(0).fire && dataBuffer.io.enq(1).fire && !sameVecInst
   val onlyCommit0 = dataBuffer.io.enq(0).fire && !dataBuffer.io.enq(1).fire
 
   val vecCommitLastFlow =
-    // robidx equal => check if 1 is last flow
-    robidxEQ && vecCommitHasExceptionLastFlow(1) ||
-    // robidx not equal => 0 must be the last flow, just check if 1 is last flow when 1 has exception
-    robidxNE && (vecCommitHasExceptionValid(1) && vecCommitHasExceptionLastFlow(1) || !vecCommitHasExceptionValid(1)) ||
+    sameVecInst && vecCommitHasExceptionLastFlow(1) ||
+    differentVecInst && (vecCommitHasExceptionValid(1) && vecCommitHasExceptionLastFlow(1) || !vecCommitHasExceptionValid(1)) ||
     onlyCommit0 && vecCommitHasExceptionLastFlow(0)
 
 
@@ -1403,7 +1407,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   }.reduce(_ || _)
 
   // When a LastFlow with an exception instruction is commited, clear the flag.
-  when(!vecExceptionFlag.valid && vecCommitHasExceptionValidOR && !vecCommitLastFlow) {
+  when((!vecExceptionFlag.valid || vecExceptionFlagCancel) && vecCommitHasExceptionValidOR && !vecCommitLastFlow) {
     vecExceptionFlag.valid  := true.B
     vecExceptionFlag.bits   := vecCommitHasExceptionSelectUop
   }.elsewhen(vecExceptionFlag.valid && vecExceptionFlagCancel) {
@@ -1414,7 +1418,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   // A dumb defensive code. The flag should not be placed for a long period of time.
   // A relatively large timeout period, not have any special meaning.
   // If an assert appears and you confirm that it is not a Bug: Increase the timeout or remove the assert.
-  TimeOutAssert(vecExceptionFlag.valid, 3000, "vecExceptionFlag timeout, Plase check for bugs or add timeouts.")
+  TimeOutAssert(vecExceptionFlag.valid && !vecExceptionFlagCancel, 10000, "vecExceptionFlag timeout, Plase check for bugs or add timeouts.")
 
   /* difftest */
   // Initialize when unenabled difftest.
@@ -1493,11 +1497,7 @@ class StoreQueue(implicit p: Parameters) extends XSModule
   // misprediction recovery / exception redirect
   // invalidate sq term using robIdx
   for (i <- 0 until StoreQueueSize) {
-    needCancel(i) := allocated(i) && !committed(i) && Mux(
-        vecExceptionFlag.valid,
-        isAfter(uop(i).robIdx, io.brqRedirect.bits.robIdx) && io.brqRedirect.valid,
-        uop(i).robIdx.needFlush(io.brqRedirect)
-      )
+    needCancel(i) := allocated(i) && !committed(i) && uop(i).robIdx.needFlush(io.brqRedirect)
     when (needCancel(i)) {
       allocated(i) := false.B
       completed(i) := false.B

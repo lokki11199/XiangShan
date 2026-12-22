@@ -567,11 +567,12 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
    * RedirectOut: Interrupt and Exceptions
    */
   val debug_deqUop = debug_microOp(deqPtr.value)
+  val intrState = RegNext(io.csr.interruptState)
 
   val deqPtrEntry = rawInfo(0)
   val deqPtrEntryValid = deqPtrEntry.commit_v
   val deqHasFlushed = RegInit(false.B)
-  val intrBitSetReg = RegNext(io.csr.intrBitSet)
+  val intrBitSetReg = intrState.interruptVec.valid
   val intrEnable = intrBitSetReg && !hasWaitForward && deqPtrEntry.interrupt_safe && !deqHasFlushed
   val deqNeedFlush = deqPtrEntry.needFlush && deqPtrEntry.commit_v && deqPtrEntry.commit_w
   val deqHitExceptionGenState = exceptionDataRead.valid && exceptionDataRead.bits.robIdx === deqPtr
@@ -624,10 +625,18 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
   // vsetvl instruction need another one cycle to write to vtype gen
   val isVsetFlushPipe = deqPtrEntry.commit_w && deqHasFlushed && exceptionDataRead.bits.isVset
   val isVsetFlushPipeReg = RegNext(isVsetFlushPipe)
+  // The vector-state CSR writes induced by the vsetvl commit (in particular the
+  // vstart reset) travel through the CSR robCommit register and are visible to
+  // Decode two cycles after this flush, one cycle later than vtype.  If the
+  // frontend resumes after only one stalled cycle it can capture the old vstart
+  // and report a spurious illegal-instruction exception for a younger vector
+  // instruction.  Keep the resume stall one more cycle so the committed
+  // vector-state CSRs are visible before decode restarts.
+  val isVsetFlushPipeReg2 = RegNext(isVsetFlushPipeReg)
   //  val needModifyFtqIdxOffset = isVsetFlushPipe && (vsetvlState === vs_waitFlush)
   val needModifyFtqIdxOffset = false.B
   io.isVsetFlushPipe := isVsetFlushPipe
-  io.toDecode.isResumeVType := vtypeBuffer.io.toDecode.isResumeVType || isVsetFlushPipeReg
+  io.toDecode.isResumeVType := vtypeBuffer.io.toDecode.isResumeVType || isVsetFlushPipeReg || isVsetFlushPipeReg2
   // io.flushOut will trigger redirect at the next cycle.
   // Block any redirect or commit at the next cycle.
   val lastCycleFlush = RegNext(io.flushOut.valid)
@@ -668,7 +677,13 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
   io.exception.bits.satpFlushFirstFetchFault := RegEnable(exceptionDataRead.bits.satpFlushFirstFetchFault && deqHasException, exceptionHappen)
   io.exception.bits.singleStep := RegEnable(exceptionDataRead.bits.singleStep, exceptionHappen)
   io.exception.bits.crossPageIPFFix := RegEnable(exceptionDataRead.bits.crossPageIPFFix, exceptionHappen)
-  io.exception.bits.isInterrupt := RegEnable(intrEnable, exceptionHappen)
+  io.exception.bits.isInterruptState.interruptVec.valid := RegEnable(intrEnable, exceptionHappen)
+  io.exception.bits.isInterruptState.interruptVec.bits  := RegEnable(intrState.interruptVec.bits, exceptionHappen)
+  io.exception.bits.isInterruptState.debug  := RegEnable(intrState.debug, exceptionHappen)
+  io.exception.bits.isInterruptState.nmi    := RegEnable(intrState.nmi, exceptionHappen)
+  io.exception.bits.isInterruptState.irToHS := RegEnable(intrState.irToHS, exceptionHappen)
+  io.exception.bits.isInterruptState.irToVS := RegEnable(intrState.irToVS, exceptionHappen)
+  io.exception.bits.isInterruptState.virtualInterruptIsHvictlInject := RegEnable(intrState.virtualInterruptIsHvictlInject, exceptionHappen)
   io.exception.bits.isHls := RegEnable(deqPtrEntry.isHls, exceptionHappen)
   io.exception.bits.vls := RegEnable(deqPtrEntry.vls, exceptionHappen)
   io.exception.bits.trigger := RegEnable(exceptionDataRead.bits.trigger, exceptionHappen)
@@ -1289,7 +1304,7 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
     // exception only occur in block(0).
     if(i == 0) {
       when(io.exception.valid){ // trace exception
-        traceBlocks(i).bits.tracePipe.itype := Mux(io.exception.bits.isInterrupt,
+        traceBlocks(i).bits.tracePipe.itype := Mux(io.exception.bits.isInterruptState.interruptVec.valid,
           Itype.Interrupt,
           Itype.Exception
         )
@@ -1518,6 +1533,35 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
     val fullBasicDiff = env.EnableDifftest || env.FullBasicDiff
     val dt_pcTransType = Option.when(fullBasicDiff)(Mem(RobSize, new AddrTransType))
     val dt_exuDebug = Reg(Vec(RobSize, new DebugBundle))
+    // For vsetvl with rd != x0, DecodeUnitComp swaps uop0 (vlWen) and uop1 (rfWen, ldest=rd,
+    // blockBackward=true). ROB only latches firstUop into robEntries, so track the single
+    // in-flight uop1 GPR destination here for DiffInstrCommit without changing core ROB RTL.
+    val dt_vsetRdValid = RegInit(false.B)
+    val dt_vsetRdRobIdx = Reg(new RobPtr)
+    val dt_vsetRdLdest = Reg(UInt(5.W))
+    val dt_vsetRdPdest = Reg(UInt(PhyRegIdxWidth.W))
+    val dt_vsetRdEnqVec = VecInit(io.enq.req.map(req =>
+      req.valid && io.enq.canAccept && !io.redirect.valid &&
+      !req.bits.firstUop && req.bits.isVset && req.bits.rfWen && req.bits.ldest =/= 0.U
+    ))
+    val dt_vsetRdEnqFire = dt_vsetRdEnqVec.asUInt.orR
+    val dt_vsetRdEnqUop = Mux1H(dt_vsetRdEnqVec, io.enq.req.map(_.bits))
+    val dt_vsetRdCommitted = io.commits.isCommit && VecInit((0 until CommitWidth).map(i =>
+      io.commits.commitValid(i) && (deqPtrVec(i) === dt_vsetRdRobIdx)
+    )).asUInt.orR
+    val dt_vsetRdFlushed = dt_vsetRdValid && dt_vsetRdRobIdx.needFlush(io.redirect)
+    val dt_vsetRdClear = isEmpty || dt_vsetRdFlushed || dt_vsetRdCommitted
+    assert(PopCount(dt_vsetRdEnqVec) <= 1.U, "At most one vsetvl rd uop can enqueue per cycle")
+    assert(!(dt_vsetRdValid && !dt_vsetRdClear && dt_vsetRdEnqFire), "At most one vsetvl rd uop can reside in ROB")
+    when(dt_vsetRdClear) {
+      dt_vsetRdValid := false.B
+    }
+    when(dt_vsetRdEnqFire) {
+      dt_vsetRdValid := true.B
+      dt_vsetRdRobIdx := dt_vsetRdEnqUop.robIdx
+      dt_vsetRdLdest := dt_vsetRdEnqUop.ldest(4, 0)
+      dt_vsetRdPdest := dt_vsetRdEnqUop.pdest
+    }
     for (i <- 0 until RenameWidth) {
       when(canEnqueue(i)) {
         dt_pcTransType.foreach(_(allocatePtrVec(i).value) := io.debugInstrAddrTransType)
@@ -1538,6 +1582,7 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
       val exuOut = dt_exuDebug(ptr)
       val eliminatedMove = basicDebug.eliminatedMove
       val isVLoad = commitInfo.isVls && commitInfo.commitType === CommitType.LOAD
+      val isVsetRd = dt_vsetRdValid && (deqPtrVec(i) === dt_vsetRdRobIdx)
 
       val diffMaxPhyRegs = Seq(MaxPhyRegs, 2 * (V0PhyRegs + VfPhyRegs)).max // For width of wpdest and otherwpdest
       val difftest = DifftestModule(new DiffInstrCommit(diffMaxPhyRegs), delay = 3, dontCare = true)
@@ -1547,12 +1592,12 @@ class RobImp(override val wrapper: Rob)(implicit p: Parameters, params: BackendP
       difftest.valid := io.commits.commitValid(i) && io.commits.isCommit
       difftest.skip := dt_skip
       difftest.isRVC := commitInfo.isRVC
-      difftest.rfwen := io.commits.commitValid(i) && commitInfo.rfWen && basicDebug.ldest =/= 0.U
+      difftest.rfwen := io.commits.commitValid(i) && ((commitInfo.rfWen && basicDebug.ldest =/= 0.U) || isVsetRd)
       difftest.fpwen := io.commits.commitValid(i) && basicDebug.fpWen
       difftest.vecwen := io.commits.commitValid(i) && basicDebug.vecWen
       difftest.v0wen := io.commits.commitValid(i) && (basicDebug.v0Wen || isVLoad && basicDebug.vd === 0.U)
-      difftest.wpdest := basicDebug.pdest
-      difftest.wdest := Mux(isVLoad, basicDebug.vd, basicDebug.ldest)
+      difftest.wpdest := Mux(isVsetRd, dt_vsetRdPdest, basicDebug.pdest)
+      difftest.wdest := Mux(isVsetRd, dt_vsetRdLdest, Mux(isVLoad, basicDebug.vd, basicDebug.ldest))
       // When merge v0Rat and vecRat, the index of vecRats should starts from V0PhyRegs
       // Split each 128-bit vector reg into two 64-bit regs (lo, hi), so convert index to (2*index, 2*index+1)
       if (fullBasicDiff) {

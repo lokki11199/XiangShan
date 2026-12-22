@@ -27,7 +27,7 @@ import freechips.rocketchip.tile.{BusErrorUnit, BusErrorUnitParams, BusErrors, M
 import freechips.rocketchip.tilelink._
 import coupledL2.{EnableCHI, EnableL2ClockGate, L2ParamKey, PrefetchCtrlFromCore}
 import coupledL2.tl2tl.TL2TLCoupledL2
-import coupledL2.tl2chi.{CHIIssue, PortIO, TL2CHICoupledL2, CHIAddrWidthKey, NonSecureKey, LCrdyIn}
+import coupledL2.tl2chi.{CHIIssue, PortIO, TL2CHICoupledL2, CHIAddrWidthKey, CHIQoSKey, NonSecureKey, LCrdyIn}
 import huancun.BankBitsKey
 import system.HasSoCParameter
 import top.BusPerfMonitor
@@ -106,7 +106,12 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
   val plic_int_node = IntIdentityNode()
   val nmi_int_node = IntIdentityNode()
   val beu_local_int_source = IntSourceNode(IntSourcePortSimple())
-  val beu_local_int_source_buffer = IntBuffer()
+  val beuLocalIntBuffer = Option.when(EnableColdReset)(LazyModule(new IntBuffer()))
+  val beu_local_int_source_buffer = if (EnableColdReset) {
+    beuLocalIntBuffer.get.node
+  } else {
+    IntBuffer()
+  }
   // the bus error unit is reset with XSCore (EnableCoreReset), its interrupt to the PLIC is masked meanwhile
   val beu_int_gate = Option.when(EnableCoreReset)(IntAdapterNode())
   beu_int_gate.foreach(_ := beu.intNode)
@@ -125,6 +130,7 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
       case EnableL2ClockGate => EnableClockGate
       case CHIIssue => p(CHIIssue)
       case CHIAddrWidthKey => p(CHIAddrWidthKey)
+      case CHIQoSKey => p(CHIQoSKey)
       case NonSecureKey => p(NonSecureKey)
       case BankBitsKey => log2Ceil(coreParams.L2NBanks)
       case MaxHartIdBits => p(MaxHartIdBits)
@@ -178,6 +184,7 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
 
   class Imp(wrapper: LazyModule) extends LazyModuleImp(wrapper) {
     val io = IO(new Bundle {
+      val cold_reset = Option.when(EnableColdReset)(Input(Reset()))
       val beu_errors = Input(chiselTypeOf(beu.module.io.errors))
       val reset_vector = new Bundle {
         val fromTile = Input(UInt(PAddrBits.W))
@@ -257,6 +264,8 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
       })
       // val reset_core = IO(Output(Reset()))
     })
+    io.cold_reset.foreach(beu.module.reset := _)
+    io.cold_reset.foreach(beuLocalIntBuffer.get.module.reset := _)
     io.dft_out.zip(io.dft).foreach({ case(a, b) => a := b })
     io.dft_reset_out.zip(io.dft_reset).foreach({ case(a, b) => a := b })
 
@@ -356,7 +365,7 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
       io.l2_tlb_req.req.bits.cmd := l2.io.l2_tlb_req.req.bits.cmd
       io.l2_tlb_req.req.bits.size := l2.io.l2_tlb_req.req.bits.size
       io.l2_tlb_req.req.bits.kill := l2.io.l2_tlb_req.req.bits.kill
-      io.l2_tlb_req.req.bits.isPrefetch := l2.io.l2_tlb_req.req.bits.isPrefetch
+      io.l2_tlb_req.req.bits.fromHwPrefetch := l2.io.l2_tlb_req.req.bits.isPrefetch
       io.l2_tlb_req.req.bits.no_translate := l2.io.l2_tlb_req.req.bits.no_translate
       io.l2_tlb_req.req_kill := l2.io.l2_tlb_req.req_kill
       io.perfEvents := l2.io_perf

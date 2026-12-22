@@ -172,15 +172,16 @@ class IPrefetchPipe(implicit p: Parameters) extends IPrefetchModule with HasICac
 
   (0 until PortNumber).foreach { i =>
     val vaddr = Mux(s1_need_itlb(i), s1_req_vaddr(i), s0_req_vaddr(i))
-    toITLB(i).valid             := s1_need_itlb(i) || (s0_valid && (if (i == 0) true.B else s0_doubleline))
-    toITLB(i).bits              := DontCare
-    toITLB(i).bits.size         := 3.U
-    toITLB(i).bits.vaddr        := vaddr
-    toITLB(i).bits.debug.pc     := SignExt(vaddr, XLEN)
-    toITLB(i).bits.cmd          := TlbCmd.exec
-    toITLB(i).bits.no_translate := false.B
-    toITLB(i).bits.checkfullva  := true.B
-    toITLB(i).bits.fullva       := SignExt(vaddr, XLEN)
+    toITLB(i).valid               := s1_need_itlb(i) || (s0_valid && (if (i == 0) true.B else s0_doubleline))
+    toITLB(i).bits                := DontCare
+    toITLB(i).bits.size           := 1.U
+    toITLB(i).bits.vaddr          := vaddr
+    toITLB(i).bits.debug.pc       := SignExt(vaddr, XLEN)
+    toITLB(i).bits.cmd            := TlbCmd.exec
+    toITLB(i).bits.fromHwPrefetch := false.B
+    toITLB(i).bits.no_translate   := false.B
+    toITLB(i).bits.checkfullva    := true.B
+    toITLB(i).bits.fullva         := SignExt(vaddr, XLEN)
   }
   fromITLB.foreach(_.ready := true.B)
   io.itlb.foreach(_.req_kill := false.B)
@@ -245,9 +246,12 @@ class IPrefetchPipe(implicit p: Parameters) extends IPrefetchModule with HasICac
    *       for port(i), its base gpaddr is actually (gpaddr - i * blocksize)
    *       see GPAMem: https://github.com/OpenXiangShan/XiangShan/blob/344cf5d55568dd40cd658a9ee66047a505eeb504/src/main/scala/xiangshan/backend/GPAMem.scala#L33-L34
    *       see also: https://github.com/OpenXiangShan/XiangShan/blob/344cf5d55568dd40cd658a9ee66047a505eeb504/src/main/scala/xiangshan/frontend/IFU.scala#L374-L375
+   * Note: if is for VS non-leaf PTE, the gpaddr points to the PTE (instead of the fetch block), we should keep the original
    */
   private val s1_req_gpaddr = PriorityMuxDefault(
-    s1_itlb_exception_gpf zip (0 until PortNumber).map(i => s1_req_gpaddr_tmp(i) - (i << blockOffBits).U),
+    s1_itlb_exception_gpf zip (0 until PortNumber).map { i =>
+      Mux(s1_req_isForVSnonLeafPTE_tmp(i), s1_req_gpaddr_tmp(i), s1_req_gpaddr_tmp(i) - (i << blockOffBits).U)
+    },
     0.U.asTypeOf(s1_req_gpaddr_tmp(0))
   )
 
@@ -407,7 +411,7 @@ class IPrefetchPipe(implicit p: Parameters) extends IPrefetchModule with HasICac
     // if itlb has exception, paddr can be invalid, therefore pmp check can be skipped
     p.valid     := s1_valid // !ExceptionType.hasException(s1_itlb_exception(i))
     p.bits.addr := s1_req_paddr(i)
-    p.bits.size := 3.U
+    p.bits.size := 1.U
     p.bits.cmd  := TlbCmd.exec
   }
 

@@ -77,6 +77,8 @@ WFIClockGate: false
 
 EnablePowerDown: false
 
+EnableColdReset: false
+
 XSTopPrefix: ""
 
 EnableDFX: true
@@ -86,6 +88,8 @@ EnableSramCtl: false
 EnableCHINS: false
 
 CHIAddrWidth: 48
+
+CHIQoS: 14
 
 CVMParams:
   MEMENCRange: { base: 0x38030000, mask: 0xFFF }

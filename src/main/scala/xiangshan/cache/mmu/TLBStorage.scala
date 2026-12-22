@@ -100,8 +100,20 @@ class TLBFA(
   val v = RegInit(VecInit(Seq.fill(nWays)(false.B)))
   val entries = Reg(Vec(nWays, new TlbSectorEntry(normalPage, superPage)))
   val g = entries.map(_.perm.g)
+  val multiHits = Wire(Vec(ports, Valid(UInt(nWays.W))))
+  val multiHitMask = ParallelMux(multiHits.map(hit => hit.valid -> hit.bits))
+  io.multiHit := ParallelOR(multiHits.map(_.valid))
 
-  for (i <- 0 until ports) {
+  val pfClearEnable = io.csr.pfRefresh.enable
+  val pfHitClearMasks = WireInit(VecInit(Seq.fill(ports)(0.U(nWays.W))))
+  def hasPf(e: TlbSectorEntry): Bool = {
+    (e.s2xlate =/= onlyStage2 && e.perm.pf) ||
+      (e.s2xlate =/= onlyStage1 && e.s2xlate =/= noS2xlate && e.g_perm.pf)
+  }
+  val redirectPfClearVec = VecInit(entries.map(e => pfClearEnable && io.pfClear && hasPf(e)))
+  val hwPrefetchPfVec = VecInit(entries.map(e => hasPf(e) && e.entryFromHwPrefetch))
+
+  val portMultiHits = (0 until ports).map { i =>
     val req = io.r.req(i)
     val resp = io.r.resp(i)
     val access = io.access(i)
@@ -119,15 +131,46 @@ class TLBFA(
         s2xlate_hit && hit && m._1 && !m._2
       }
     })
+    // Normal requests should not consume PF entries installed by hardware prefetch
+    val hwPfRejectVec = Mux(req.bits.fromHwPrefetch, 0.U(nWays.W), hwPrefetchPfVec.asUInt)
+    pfHitClearMasks(i) := Mux(req.fire, hitVec.asUInt & hwPfRejectVec, 0.U(nWays.W))
 
     hitVec.suggestName("hitVec")
 
+    // Capture rejection separately to keep it out of the lookup and PPN selection paths
     val hitVecReg = RegEnable(hitVec, req.fire)
+    val pfRejectVecReg = RegEnable(redirectPfClearVec.asUInt | hwPfRejectVec, req.fire)
+    val multiHitMaskReg = RegEnable(multiHitMask, req.fire)
+    val rejectedHit = (hitVecReg.asUInt & (pfRejectVecReg | multiHitMaskReg)).orR
+    val multiHitVec = hitVecReg.asUInt
+    // Each node carries (hasOne, hasTwo) for its group of ways
+    // A merged node has two hits if either child has two hits or both children have one hit
+    val (anyHit, multiHit) = ParallelOperation(
+      multiHitVec.asBools.map(hit => (hit, false.B)),
+      (a: (Bool, Bool), b: (Bool, Bool)) =>
+        (a._1 || b._1, a._2 || b._2 || (a._1 && b._1))
+    )
+    // After 16 consecutive failed multi-hit lookups, use the legacy merged result until redirect
+    // Before fallback, normal storage hits reset the count; idle and ordinary misses hold it
+    val multiHitCount = RegInit(0.U(5.W))
+    val allowMultiHit = multiHitCount(4)
+    when (io.resetMultiHit) {
+      multiHitCount := 0.U
+    }.elsewhen (resp.valid && !allowMultiHit) {
+      when (resp.bits.hit) {
+        multiHitCount := 0.U
+      }.elsewhen (multiHit && !rejectedHit) {
+        multiHitCount := multiHitCount + 1.U
+      }
+    }
     // Sector tlb may trigger multi-hit, see def "wbhit"
-    XSPerfAccumulate(s"port${i}_multi_hit", !(!resp.valid || (PopCount(hitVecReg) === 0.U || PopCount(hitVecReg) === 1.U)))
+    XSPerfAccumulate(s"port${i}_multi_hit", resp.valid && multiHit)
+    multiHits(i).valid := resp.valid && multiHit && !allowMultiHit
+    multiHits(i).bits := multiHitVec
 
     resp.valid := RegNext(req.valid)
-    resp.bits.hit := Cat(hitVecReg).orR
+    resp.bits.hit := anyHit && (!multiHit || allowMultiHit) && !rejectedHit
+    XSPerfAccumulate(s"port${i}_multi_hit_fallback", resp.valid && multiHit && allowMultiHit && !rejectedHit)
     val reqVpn   = RegNext(vpn)
     val pbmt     = entries.map(_.pbmt)
     val gpbmt    = entries.map(_.g_pbmt)
@@ -155,7 +198,7 @@ class TLBFA(
     }
 
     access.sets := get_set_idx(vpn_reg(vpn_reg.getWidth - 1, sectortlbwidth), nSets) // no use
-    access.touch_ways.valid := resp.valid && Cat(hitVecReg).orR
+    access.touch_ways.valid := resp.valid && resp.bits.hit && !multiHit
     access.touch_ways.bits := OHToUInt(hitVecReg)
 
     resp.bits.hit.suggestName("hit")
@@ -164,6 +207,8 @@ class TLBFA(
     resp.bits.g_pbmt.suggestName("g_pbmt")
     resp.bits.perm.suggestName("perm")
     resp.bits.g_perm.suggestName("g_perm")
+
+    multiHit -> multiHitVec
   }
 
   when (io.w.valid) {
@@ -171,8 +216,18 @@ class TLBFA(
     entries(io.w.bits.wayIdx).apply(io.w.bits.data)
   }
   // write assert, should not duplicate with the existing entries
-  val w_hit_vec = VecInit(entries.zip(v).map{case (e, vi) => e.wbhit(io.w.bits.data, Mux(io.w.bits.data.s2xlate =/= noS2xlate, io.csr.vsatp.asid, io.csr.satp.asid), io.csr.hgatp.vmid, s2xlate = io.w.bits.data.s2xlate) && vi })
-  XSError(io.w.valid && Cat(w_hit_vec).orR, s"${parentName} refill, duplicate with existing entries")
+  val pfHitClearMask = pfHitClearMasks.reduce(_ | _)
+  val redirectPfClearMask = redirectPfClearVec.asUInt
+  val clearMask = pfHitClearMask | redirectPfClearMask
+  val w_hit_vec = VecInit(entries.zip(v).zipWithIndex.map{case ((e, vi), i) =>
+    e.wbhit(io.w.bits.data, Mux(io.w.bits.data.s2xlate =/= noS2xlate, io.csr.vsatp.asid, io.csr.satp.asid), io.csr.hgatp.vmid, s2xlate = io.w.bits.data.s2xlate) && vi && !clearMask(i)
+  })
+  // Detected conflicts remain exempt when fallback stops invalidating them
+  val multiHitConflicts = VecInit(portMultiHits.zip(io.r.resp).map {
+    case ((multiHit, multiHitVec), resp) => Mux(resp.valid && multiHit, multiHitVec, 0.U(nWays.W))
+  })
+  XSError(io.w.valid && (w_hit_vec.asUInt & ~ParallelOR(multiHitConflicts)).orR,
+    s"${parentName} refill, duplicate with existing entries")
 
   val refill_vpn_reg = RegEnable(io.w.bits.data.s1.entry.tag, io.w.valid)
   val refill_wayIdx_reg = RegEnable(io.w.bits.wayIdx, io.w.valid)
@@ -187,20 +242,20 @@ class TLBFA(
   val sfence = io.sfence
   val sfence_valid = sfence.valid && !sfence.bits.hg && !sfence.bits.hv
   val sfence_vpn = sfence.bits.addr(VAddrBits - 1, offLen)
-  val sfenceHit = entries.map(_.hit(sfence_vpn, sfence.bits.id, vmid = io.csr.hgatp.vmid, hasS2xlate = io.csr.priv.virt))
-  val sfenceHit_noasid = entries.map(_.hit(sfence_vpn, sfence.bits.id, ignoreAsid = true, vmid = io.csr.hgatp.vmid, hasS2xlate = io.csr.priv.virt))
+  val sfenceHit = entries.map(_.hit(sfence_vpn, sfence.bits.id, vmid = io.csr.hgatp.vmid, hasS2xlate = io.csr.priv.fenceVirt))
+  val sfenceHit_noasid = entries.map(_.hit(sfence_vpn, sfence.bits.id, ignoreAsid = true, vmid = io.csr.hgatp.vmid, hasS2xlate = io.csr.priv.fenceVirt))
   // Sfence will flush all sectors of an entry when hit
   when (sfence_valid) {
-    when (sfence.bits.rs1 || io.csr.priv.virt || (if (HasBitmapCheck) (io.csr.mbmc.BME === 1.U && io.csr.mbmc.CMODE === 0.U) else false.B)) { // virtual address *.rs1 <- (rs1===0.U)
+    when (sfence.bits.rs1 || io.csr.priv.fenceVirt || (if (HasBitmapCheck) (io.csr.mbmc.BME === 1.U && io.csr.mbmc.CMODE === 0.U) else false.B)) { // virtual address *.rs1 <- (rs1===0.U)
       // Note: when virt=1, always flush all addr. See hfence.vvma comment.
       when (sfence.bits.rs2) { // asid, but i do not want to support asid, *.rs2 <- (rs2===0.U)
         // all addr and all asid
-        v.zipWithIndex.map{ case(a, i) => a := a && !((io.csr.priv.virt === false.B && entries(i).s2xlate === noS2xlate) ||
-          (io.csr.priv.virt && entries(i).s2xlate =/= noS2xlate && entries(i).vmid === io.csr.hgatp.vmid))}
+        v.zipWithIndex.map{ case(a, i) => a := a && !((io.csr.priv.fenceVirt === false.B && entries(i).s2xlate === noS2xlate) ||
+          (io.csr.priv.fenceVirt && entries(i).s2xlate =/= noS2xlate && entries(i).vmid === io.csr.hgatp.vmid))}
       }.otherwise {
         // all addr but specific asid
-        v.zipWithIndex.map{ case (a, i) => a := a && !(!g(i) && ((!io.csr.priv.virt && entries(i).s2xlate === noS2xlate && entries(i).asid === sfence.bits.id) ||
-          (io.csr.priv.virt && entries(i).s2xlate =/= noS2xlate && entries(i).asid === sfence.bits.id && entries(i).vmid === io.csr.hgatp.vmid)))}
+        v.zipWithIndex.map{ case (a, i) => a := a && !(!g(i) && ((!io.csr.priv.fenceVirt && entries(i).s2xlate === noS2xlate && entries(i).asid === sfence.bits.id) ||
+          (io.csr.priv.fenceVirt && entries(i).s2xlate =/= noS2xlate && entries(i).asid === sfence.bits.id && entries(i).vmid === io.csr.hgatp.vmid)))}
       }
     }.otherwise {
       when (sfence.bits.rs2) {
@@ -245,11 +300,11 @@ class TLBFA(
      *  sfence addr ---> |        |
      *  try to flush     |        |
      *                   +--------+
-     * 
-     * In this case, the VS-stage is a large page, while the G-stage is a small page. L1TLB stores them as a small page. 
-     * When hfence.vvma comes with an address in that VS large page but outside the small page, it should flush the VS page. 
+     *
+     * In this case, the VS-stage is a large page, while the G-stage is a small page. L1TLB stores them as a small page
+     * When hfence.vvma comes with an address in that VS large page but outside the small page, it should flush the VS page
      * However, since L1TLB always treats this entry as a small page, it cannot match this address, thus cannot flush this entry.
-     * 
+     *
     ***/
     // when (hfencev.bits.rs1) {
     //   // all addr
@@ -272,6 +327,12 @@ class TLBFA(
       v.zipWithIndex.map { case (a, i) => a := a && !(entries(i).s2xlate =/= noS2xlate) }
     }.otherwise {
       v.zipWithIndex.map { case (a, i) => a := a && !(entries(i).s2xlate =/= noS2xlate && entries(i).vmid === sfence.bits.id) }
+    }
+  }
+
+  for (i <- 0 until nWays) {
+    when ((clearMask(i) && !(io.w.valid && io.w.bits.wayIdx === i.U)) || multiHitMask(i)) {
+      v(i) := false.B
     }
   }
 
@@ -304,6 +365,7 @@ class TLBFakeFA(
            )(implicit p: Parameters) extends TlbModule with HasCSRConst{
 
   val io = IO(new TlbStorageIO(nSets, nWays, ports, nDups))
+  io.multiHit := false.B
   io.r.req.map(_.ready := true.B)
   val mode = if (useDmode) io.csr.priv.dmode else io.csr.priv.imode
   val vmEnable = if (EnbaleTlbDebug) (io.csr.satp.mode === 8.U)
@@ -391,15 +453,19 @@ class TlbStorageWrapper(ports: Int, q: TLBParameters, nDups: Int = 1)(implicit p
     useDmode = q.useDmode,
     SoftTLB = coreParams.softTLB
   )
+  io.multiHit := page.multiHit
+  page.resetMultiHit := io.resetMultiHit
 
   for (i <- 0 until ports) {
     page.r_req_apply(
       valid = io.r.req(i).valid,
       vpn = io.r.req(i).bits.vpn,
       i = i,
-      s2xlate = io.r.req(i).bits.s2xlate
+      s2xlate = io.r.req(i).bits.s2xlate,
+      fromHwPrefetch = io.r.req(i).bits.fromHwPrefetch
     )
   }
+  page.pfClear := io.pfClear
 
   for (i <- 0 until ports) {
     val q = page.r.req(i)

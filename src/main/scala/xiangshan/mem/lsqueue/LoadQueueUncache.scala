@@ -71,6 +71,7 @@ class UncacheEntry(entryIndex: Int)(implicit p: Parameters) extends XSModule
   val nderr = RegInit(false.B)
   val denied = RegInit(false.B)
   val corrupt = RegInit(false.B)
+  val respAccept = RegInit(false.B)
 
   val writeback = Mux(req.nc, io.ncOut.fire, io.mmioOut.fire)
   val slaveAck = req_valid && io.uncache.idResp.valid && io.uncache.idResp.bits.mid === entryIndex.U
@@ -188,11 +189,17 @@ class UncacheEntry(entryIndex: Int)(implicit p: Parameters) extends XSModule
   io.uncache.resp.ready := true.B
 
   /* uncahce resp */
-  when (io.uncache.resp.fire) {
+  when (io.uncache.resp.fire && !respAccept) {
     uncacheData := io.uncache.resp.bits.data
     nderr := io.uncache.resp.bits.nderr
     denied := io.uncache.resp.bits.denied
     corrupt := io.uncache.resp.bits.corrupt
+  }
+
+  when(needFlush || writeback) {
+    respAccept := false.B
+  }.elsewhen(io.uncache.resp.fire && !needFlushReg && !needFlush) {
+    respAccept := true.B
   }
 
   /* uncahce writeback */
@@ -212,6 +219,11 @@ class UncacheEntry(entryIndex: Int)(implicit p: Parameters) extends XSModule
     io.ncOut.bits.data := uncacheData
     io.ncOut.bits.paddr := req.paddr
     io.ncOut.bits.vaddr := req.vaddr
+    io.ncOut.bits.fullva := req.fullva
+    io.ncOut.bits.vaNeedExt := req.vaNeedExt
+    io.ncOut.bits.isHyper := req.isHyper
+    io.ncOut.bits.gpaddr := req.gpaddr
+    io.ncOut.bits.isForVSnonLeafPTE := req.isForVSnonLeafPTE
     io.ncOut.bits.nc := true.B
     io.ncOut.bits.mask := Mux(req.paddr(3), req.mask(15, 8), req.mask(7, 0))
     io.ncOut.bits.schedIndex := req.schedIndex
@@ -490,7 +502,12 @@ class LoadQueueUncache(implicit p: Parameters) extends XSModule
   AddPipelineReg(mmioOut, io.mmioOut(UncacheWBPort), false.B)
   io.mmioRawData(UncacheWBPort) := RegEnable(mmioRawData, mmioOut.fire)
 
-  (0 until LoadPipelineWidth).foreach { i => AddPipelineReg(ncOut(i), io.ncOut(i), false.B) }
+  (0 until LoadPipelineWidth).foreach { i =>
+    val ncOutFlush = Mux(ncOut(i).fire,
+      ncOut(i).bits.uop.robIdx.needFlush(io.redirect),
+      io.ncOut(i).bits.uop.robIdx.needFlush(io.redirect))
+    AddPipelineReg(ncOut(i), io.ncOut(i), ncOutFlush)
+  }
 
   // uncache exception
   io.exception.valid := Cat(entries.map(_.io.exception.valid)).orR

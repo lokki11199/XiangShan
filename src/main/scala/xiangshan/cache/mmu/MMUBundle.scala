@@ -202,6 +202,7 @@ class TlbSectorEntry(pageNormal: Boolean, pageSuper: Boolean)(implicit p: Parame
   val g_perm = new TlbPermBundle
   val vmid = UInt(vmidLen.W)
   val s2xlate = UInt(2.W)
+  val entryFromHwPrefetch = Bool()
 
 
   /** level usage:
@@ -286,7 +287,7 @@ class TlbSectorEntry(pageNormal: Boolean, pageSuper: Boolean)(implicit p: Parame
     vpn_hit && index_hit.reduce(_ || _) && PopCount(wb_valididx) === 1.U && s2xlate_hit && pteidx_hit
   }
 
-  def apply(item: PtwRespS2): TlbSectorEntry = {
+  def apply(item: PtwRespS2withMemIdx): TlbSectorEntry = {
     this.asid := item.s1.entry.asid
     val merge_level = MuxLookup(item.s2xlate, 2.U)(Seq(
       onlyStage1 -> item.s1.entry.level.getOrElse(0.U),
@@ -376,6 +377,7 @@ class TlbSectorEntry(pageNormal: Boolean, pageSuper: Boolean)(implicit p: Parame
     this.g_pbmt := item.s2.entry.pbmt
     this.g_perm.applyS2(item.s2)
     this.s2xlate := item.s2xlate
+    this.entryFromHwPrefetch := item.fromHwPrefetch
     this
   }
 
@@ -447,10 +449,13 @@ object Pbmt {
 }
 
 class TlbStorageIO(nSets: Int, nWays: Int, ports: Int, nDups: Int = 1)(implicit p: Parameters) extends MMUIOBaseBundle {
+  val multiHit = Output(Bool())
+  val resetMultiHit = Input(Bool())
   val r = new Bundle {
     val req = Vec(ports, Flipped(DecoupledIO(new Bundle {
       val vpn = Output(UInt(vpnLen.W))
       val s2xlate = Output(UInt(2.W))
+      val fromHwPrefetch = Output(Bool())
     })))
     val resp = Vec(ports, ValidIO(new Bundle{
       val hit = Output(Bool())
@@ -464,14 +469,16 @@ class TlbStorageIO(nSets: Int, nWays: Int, ports: Int, nDups: Int = 1)(implicit 
   }
   val w = Flipped(ValidIO(new Bundle {
     val wayIdx = Output(UInt(log2Up(nWays).W))
-    val data = Output(new PtwRespS2)
+    val data = Output(new PtwRespS2withMemIdx)
   }))
+  val pfClear = Input(Bool())
   val access = Vec(ports, new ReplaceAccessBundle(nSets, nWays))
 
-  def r_req_apply(valid: Bool, vpn: UInt, i: Int, s2xlate:UInt): Unit = {
+  def r_req_apply(valid: Bool, vpn: UInt, i: Int, s2xlate: UInt, fromHwPrefetch: Bool): Unit = {
     this.r.req(i).valid := valid
     this.r.req(i).bits.vpn := vpn
     this.r.req(i).bits.s2xlate := s2xlate
+    this.r.req(i).bits.fromHwPrefetch := fromHwPrefetch
 
   }
 
@@ -479,7 +486,7 @@ class TlbStorageIO(nSets: Int, nWays: Int, ports: Int, nDups: Int = 1)(implicit 
     (this.r.resp(i).bits.hit, this.r.resp(i).bits.ppn, this.r.resp(i).bits.perm, this.r.resp(i).bits.g_perm, this.r.resp(i).bits.pbmt, this.r.resp(i).bits.g_pbmt)
   }
 
-  def w_apply(valid: Bool, wayIdx: UInt, data: PtwRespS2): Unit = {
+  def w_apply(valid: Bool, wayIdx: UInt, data: PtwRespS2withMemIdx): Unit = {
     this.w.valid := valid
     this.w.bits.wayIdx := wayIdx
     this.w.bits.data := data
@@ -488,10 +495,13 @@ class TlbStorageIO(nSets: Int, nWays: Int, ports: Int, nDups: Int = 1)(implicit 
 }
 
 class TlbStorageWrapperIO(ports: Int, q: TLBParameters, nDups: Int = 1)(implicit p: Parameters) extends MMUIOBaseBundle {
+  val multiHit = Output(Bool())
+  val resetMultiHit = Input(Bool())
   val r = new Bundle {
     val req = Vec(ports, Flipped(DecoupledIO(new Bundle {
       val vpn = Output(UInt(vpnLen.W))
       val s2xlate = Output(UInt(2.W))
+      val fromHwPrefetch = Output(Bool())
     })))
     val resp = Vec(ports, ValidIO(new Bundle{
       val hit = Output(Bool())
@@ -504,21 +514,23 @@ class TlbStorageWrapperIO(ports: Int, q: TLBParameters, nDups: Int = 1)(implicit
     }))
   }
   val w = Flipped(ValidIO(new Bundle {
-    val data = Output(new PtwRespS2)
+    val data = Output(new PtwRespS2withMemIdx)
   }))
+  val pfClear = Input(Bool())
   val replace = if (q.outReplace) Flipped(new TlbReplaceIO(ports, q)) else null
 
-  def r_req_apply(valid: Bool, vpn: UInt, i: Int, s2xlate: UInt): Unit = {
+  def r_req_apply(valid: Bool, vpn: UInt, i: Int, s2xlate: UInt, fromHwPrefetch: Bool): Unit = {
     this.r.req(i).valid := valid
     this.r.req(i).bits.vpn := vpn
     this.r.req(i).bits.s2xlate := s2xlate
+    this.r.req(i).bits.fromHwPrefetch := fromHwPrefetch
   }
 
   def r_resp_apply(i: Int) = {
     (this.r.resp(i).bits.hit, this.r.resp(i).bits.ppn, this.r.resp(i).bits.perm, this.r.resp(i).bits.g_perm, this.r.resp(i).bits.s2xlate, this.r.resp(i).bits.pbmt, this.r.resp(i).bits.g_pbmt)
   }
 
-  def w_apply(valid: Bool, data: PtwRespS2): Unit = {
+  def w_apply(valid: Bool, data: PtwRespS2withMemIdx): Unit = {
     this.w.valid := valid
     this.w.bits.data := data
   }
@@ -570,7 +582,7 @@ class TlbReq(implicit p: Parameters) extends TlbBundle {
   val size = Output(UInt(log2Ceil(log2Ceil(VLEN/8)+1).W))
   val kill = Output(Bool()) // Use for blocked tlb that need sync with other module like icache
   val memidx = Output(new MemBlockidxBundle)
-  val isPrefetch = Output(Bool())
+  val fromHwPrefetch = Output(Bool())
   // do not translate, but still do pmp/pma check
   val no_translate = Output(Bool())
   val pmp_addr = Output(UInt(PAddrBits.W)) // load s1 send prefetch paddr
@@ -593,11 +605,17 @@ class TlbExceptionBundle(implicit p: Parameters) extends TlbBundle {
   val instr = Output(Bool())
 }
 
+object PointerMasking {
+  def clearTag16(vaddr: UInt, pmTag16: Bool): UInt =
+    Mux(pmTag16, ZeroExt(vaddr(47, 0), vaddr.getWidth), vaddr)
+}
+
 class TlbResp(nDups: Int = 1)(implicit p: Parameters) extends TlbBundle {
   val paddr = Vec(nDups, Output(UInt(PAddrBits.W)))
   val gpaddr = Vec(nDups, Output(UInt(XLEN.W)))
   val fullva = Output(UInt(XLEN.W)) // Address reported for exceptions
   val triggerVa = Output(UInt(XLEN.W)) // Pointer-masked address for memory triggers
+  val pmTag16 = Output(Bool())
   val pbmt = Vec(nDups, Output(UInt(ptePbmtLen.W)))
   val miss = Output(Bool())
   val fastMiss = Output(Bool())
@@ -650,6 +668,7 @@ class TlbPtwIOwithMemIdx(Width: Int = 1)(implicit p: Parameters) extends TlbBund
 class TlbHintReq(implicit p: Parameters) extends TlbBundle {
   val id = Output(UInt(log2Up(loadfiltersize).W))
   val full = Output(Bool())
+  val tlbWaitRob = Output(Bool())
 }
 
 class TLBHintResp(implicit p: Parameters) extends TlbBundle {
@@ -703,6 +722,7 @@ class TlbIO(Width: Int, nRespDups: Int = 1, q: TLBParameters)(implicit p: Parame
   val pmp = Vec(Width, ValidIO(new PMPReqBundle(q.lgMaxSize)))
   val pmpMode = Vec(Width, Output(UInt(2.W)))
   val tlbreplay = Vec(Width, Output(Bool()))
+  val tlbreplayWaitRob = Vec(Width, Output(Bool()))
   val robPendingPtr = Input(new RobPtr)
 }
 
@@ -825,7 +845,8 @@ class PteBundle(implicit p: Parameters) extends PtwBundle{
     val pm = Wire(new PtePermBundle)
     pm.d := perm.d
     pm.a := perm.a
-    pm.g := perm.g
+    // V = 0 makes G a don't-care; it does not create a global mapping.
+    pm.g := perm.g && perm.v
     pm.u := perm.u
     pm.x := perm.x
     pm.w := perm.w
@@ -853,10 +874,6 @@ class PteBundle(implicit p: Parameters) extends PtwBundle{
       }
     }
     canRefill
-  }
-
-  def onlyPf(levelUInt: UInt, s2xlate: UInt, pbmte: Bool) = {
-    s2xlate === noS2xlate && isPf(levelUInt, pbmte) && !isAf()
   }
 
   override def toPrintable: Printable = {
@@ -946,7 +963,7 @@ class PtwEntry(tagLen: Int, hasPerm: Boolean = false, hasLevel: Boolean = false,
     tag := vpn(vpnLen - 1, vpnLen - tagLen)
     pbmt := pte.asTypeOf(new PteBundle().cloneType).pbmt
     ppn := pte.asTypeOf(new PteBundle().cloneType).getPPN()
-    perm.map(_ := pte.asTypeOf(new PteBundle().cloneType).perm)
+    perm.map(_ := pte.asTypeOf(new PteBundle().cloneType).getPerm())
     when (s2xlate === onlyStage2) {
       // g bit in G-stage PTEs should be ignored by hardware
       perm.map(_.g := false.B)
@@ -998,19 +1015,14 @@ class PtwEntries(num: Int, tagLen: Int, level: Int, hasPerm: Boolean, ReservedBi
   val ppns = Vec(num, UInt(gvpnLen.W))
   // valid or not, vs = 0 will not hit
   val vs   = Vec(num, Bool())
-  // only pf or not, onlypf = 1 means only trigger pf when nox2late
+  // Kept as a width-compatible SRAM payload field. The page-fault-only refill
+  // behavior was removed, so this field is always written as false and unused
   val onlypf = Vec(num, Bool())
   val perms = if (hasPerm) Some(Vec(num, new PtePermBundle)) else None
   val prefetch = Bool()
   val reservedBits = if(ReservedBits > 0) Some(UInt(ReservedBits.W)) else None
   // println(s"PtwEntries: tag:1*${tagLen} ppns:${num}*${ppnLen} vs:${num}*1")
-  // NOTE: vs is used for different usage:
-  // for l0, which store the leaf(leaves), vs is page fault or not.
-  // for l1, which shoule not store leaf, vs is valid or not, that will anticipate in hit check
-  // Because, l1 should not store leaf(no perm), it doesn't store perm.
-  // If l1 hit a leaf, the perm is still unavailble. Should still page walk. Complex but nothing helpful.
-  // TODO: divide vs into validVec and pfVec
-  // for l1: may valid but pf, so no need for page walk, return random pte with pf.
+  // NOTE: vs is the per-sector refill-valid bit for both l0 and l1
 
   def tagClip(vpn: UInt) = {
     require(vpn.getWidth == vpnLen)
@@ -1047,12 +1059,11 @@ class PtwEntries(num: Int, tagLen: Int, level: Int, hasPerm: Boolean, ReservedBi
       val denyNapotInSector = if (hasPerm && level == 0) pte.isNapot(levelUInt) else false.B
       val isRefillEntry = pte.canRefill(levelUInt, s2xlate, pbmte, mode) &&
         (if (hasPerm) pte.isLeaf() else !pte.isLeaf())
-      val onlyPf = (if (hasPerm) pte.onlyPf(levelUInt, s2xlate, pbmte) else false.B)
       ps.pbmts(i) := pte.pbmt
       ps.ppns(i) := pte.getPPN()
-      ps.vs(i)   := (isRefillEntry || onlyPf) && !denyNapotInSector
-      ps.onlypf(i) := onlyPf && !denyNapotInSector
-      ps.perms.map(_(i) := pte.perm)
+      ps.vs(i) := isRefillEntry && !denyNapotInSector
+      ps.onlypf(i) := false.B
+      ps.perms.map(_(i) := pte.getPerm())
       when (s2xlate === onlyStage2) {
         // g bit in G-stage PTEs should be ignored by hardware
         ps.perms.map(_(i).g := false.B)
@@ -1085,7 +1096,7 @@ class PTWEntriesWithEcc(eccCode: Code, num: Int, tagLen: Int, level: Int, hasPer
     val data_align_num = data_length / ecc_block
     val data_not_align = (data_length % ecc_block) != 0 // ugly code
     val data_unalign_length = data_length - data_align_num * ecc_block
-    val eccBits_unalign = eccCode.width(data_unalign_length) - data_unalign_length
+    val eccBits_unalign = if (data_not_align) eccCode.width(data_unalign_length) - data_unalign_length else 0
 
     val eccBits = eccBits_per * data_align_num + eccBits_unalign
     (eccBits, eccBits_per, data_align_num, data_unalign_length)
@@ -1140,6 +1151,8 @@ class PtwReq(implicit p: Parameters) extends PtwBundle {
 class PtwReqwithMemIdx(implicit p: Parameters) extends PtwReq {
   val memidx = new MemBlockidxBundle
   val getGpa = Bool() // this req is to get gpa when having guest page fault
+  // True only when this PTW request is sourced solely from hardware prefetch
+  val fromHwPrefetch = Bool()
 }
 
 class PtwResp(implicit p: Parameters) extends PtwBundle {
@@ -1374,7 +1387,7 @@ class PtwRespS2(implicit p: Parameters) extends PtwBundle {
   def hit(vpn: UInt, asid: UInt, vasid: UInt, vmid: UInt, allType: Boolean = false, ignoreAsid: Boolean = false): Bool = {
     val noS2_hit = s1.hit(vpn, asid, vmid, allType, ignoreAsid)
     val onlyS2_hit = s2.hit(vpn, vmid)
-    // allstage and onlys1 hit
+    // allstage hit
     val s1vpn = Cat(s1.entry.tag, s1.addr_low)
     val level = Mux(this.s2xlate === onlyStage1,
                   s1.entry.level.getOrElse(0.U),
@@ -1410,15 +1423,20 @@ class PtwRespS2(implicit p: Parameters) extends PtwBundle {
     val vpn_hit = level_match
     val vmid_hit = s1.entry.vmid.getOrElse(0.U) === vmid
     val vasid_hit = if (ignoreAsid) true.B else (s1.entry.asid === vasid || s1.entry.perm.get.g)
-    val all_onlyS1_hit = vpn_hit && vmid_hit && vasid_hit
+    val all_hit = vpn_hit && vmid_hit && vasid_hit
+    // Stage-1-only responses can cover multiple pages in a compressed sector.
+    val onlyS1_hit = s1.hit(vpn, vasid, vmid, allType, ignoreAsid) && vmid_hit
     Mux(this.s2xlate === noS2xlate, noS2_hit,
-      Mux(this.s2xlate === onlyStage2, onlyS2_hit, all_onlyS1_hit))
+      Mux(this.s2xlate === onlyStage1, onlyS1_hit,
+        Mux(this.s2xlate === onlyStage2, onlyS2_hit, all_hit)))
   }
 }
 
 class PtwRespS2withMemIdx(implicit p: Parameters) extends PtwRespS2 {
   val memidx = new MemBlockidxBundle()
   val getGpa = Bool() // this req is to get gpa when having guest page fault
+  // True only when this response/refill should keep hardware-prefetch-origin semantics
+  val fromHwPrefetch = Bool()
 }
 
 class L2TLBIO(implicit p: Parameters) extends PtwBundle {

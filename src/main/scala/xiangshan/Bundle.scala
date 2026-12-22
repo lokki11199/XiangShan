@@ -567,6 +567,8 @@ class TlbCsrBundle(implicit p: Parameters) extends XSBundle {
     val vsum = Bool()
     val virt = Bool()
     val virt_changed = Bool()
+    // current V for SFENCE.VMA. virt is the data-access V, which follows MPRV/MPV
+    val fenceVirt = Bool()
     val spvp = UInt(1.W)
     val imode = UInt(2.W)
     val dmode = UInt(2.W)
@@ -574,6 +576,9 @@ class TlbCsrBundle(implicit p: Parameters) extends XSBundle {
   }
   val mPBMTE = Bool()
   val hPBMTE = Bool()
+  val pfRefresh = new Bundle {
+    val enable = Bool()
+  }
   val pmm = new Bundle {
     val mseccfg = UInt(2.W)
     val menvcfg = UInt(2.W)
@@ -645,6 +650,9 @@ class CustomCSRCtrlIO(implicit p: Parameters) extends XSBundle {
   // Rename
   val fusion_enable = Output(Bool())
   val wfi_enable = Output(Bool())
+
+  // TSO
+  val tso_enable = Output(Bool())
 
   // distribute csr write signal
   val distribute_csr = new DistributedCSRIO()

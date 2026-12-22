@@ -142,6 +142,16 @@ case class SoCParameters
   UsePrivateClint: Boolean = false,
   WFIClockGate: Boolean = false,
   EnablePowerDown: Boolean = false,
+  // Supported only by XSNoCTop/XSNoCDiffTop, not XSTop/XSTileDiffTop or the default
+  // make sim-verilog flow. The integration/harness must drive the additional active-high
+  // asynchronous cold_reset input (also exposed by the NoC emulator) and assert it at power-on.
+  // Cold reset is synchronized in XSTileWrap and resets the BEU and both its global
+  // and local/NMI interrupt buffers; functional/warm reset preserves their state.
+  // Before warm reset, quiesce the error source, clear every set BEU accrued bit, and ensure
+  // the writes complete; otherwise interrupts remain asserted or reassert after reset.
+  // To retain diagnostics, clear only accrued, leaving cause/value intact. New cause/value
+  // are recorded only when cause == 0.
+  EnableColdReset: Boolean = false,
   // Reset of XSCore (core + L1) alone, L2 and the CHI port keep running (see xiangshan/CoreReset.scala)
   EnableCoreReset: Boolean = false,
   // false: L1D is reset with the core. Dirty lines are lost, and in rare cases so is a write of another hart
@@ -222,6 +232,7 @@ trait HasSoCParameter {
 
   val WFIClockGate = soc.WFIClockGate
   val EnablePowerDown = soc.EnablePowerDown
+  val EnableColdReset = soc.EnableColdReset
   val EnableCoreReset = soc.EnableCoreReset
   val CoreResetKeepL1 = soc.CoreResetKeepL1
 

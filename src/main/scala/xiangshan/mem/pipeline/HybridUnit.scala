@@ -967,6 +967,7 @@ class HybridUnit(implicit p: Parameters) extends XSModule
   io.ldu_io.lsq.ldld_nuke_query.req.bits.mask       := s2_in.mask
   io.ldu_io.lsq.ldld_nuke_query.req.bits.paddr      := s2_in.paddr
   io.ldu_io.lsq.ldld_nuke_query.req.bits.data_valid := Mux(s2_full_fwd || s2_fwd_data_valid, true.B, !s2_dcache_miss)
+  io.ldu_io.lsq.ldld_nuke_query.req.bits.isFrmMisAlignBuf := false.B
 
   // st-ld violation require
   io.ldu_io.lsq.stld_nuke_query.req.valid           := s2_valid && s2_can_query
@@ -974,6 +975,7 @@ class HybridUnit(implicit p: Parameters) extends XSModule
   io.ldu_io.lsq.stld_nuke_query.req.bits.mask       := s2_in.mask
   io.ldu_io.lsq.stld_nuke_query.req.bits.paddr      := s2_in.paddr
   io.ldu_io.lsq.stld_nuke_query.req.bits.data_valid := Mux(s2_full_fwd || s2_fwd_data_valid, true.B, !s2_dcache_miss)
+  io.ldu_io.lsq.stld_nuke_query.req.bits.isFrmMisAlignBuf := false.B
 
   // merge forward result
   // lsq has higher priority than sbuffer
@@ -1034,6 +1036,7 @@ class HybridUnit(implicit p: Parameters) extends XSModule
   s2_out.rep_info.debug           := s2_in.uop.debugInfo
   s2_out.rep_info.tlb_id          := io.ldu_io.tlb_hint.id
   s2_out.rep_info.tlb_full        := io.ldu_io.tlb_hint.full
+  s2_out.rep_info.tlb_wait_rob    := io.ldu_io.tlb_hint.tlbWaitRob
 
   // if forward fail, replay this inst from fetch
   val debug_fwd_fail_rep = s2_fwd_fail && !s2_troublem && !s2_in.tlbMiss

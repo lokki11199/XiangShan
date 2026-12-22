@@ -237,10 +237,11 @@ class VSegmentUnit (implicit p: Parameters) extends VLSUModule
   * s_latch_and_merge_data: for read data
   * s_send_data: for send write data
   * s_wait_to_sbuffer: Wait for data from the sbufferOut pipelayer to be sent to the sbuffer
+  * s_wait_store_pipe_empty: drain prior stores before reporting an exception
   * s_finish: normal uop is complete
   * s_fof_fix_vl: Writeback the uop of the fof instruction to modify vl.
   * */
-  val s_idle :: s_flush_sbuffer_req :: s_wait_flush_sbuffer_resp :: s_tlb_req :: s_wait_tlb_resp :: s_pm ::s_cache_req :: s_cache_resp :: s_misalign_merge_data :: s_latch_and_merge_data :: s_send_data :: s_wait_to_sbuffer :: s_finish :: s_fof_fix_vl :: Nil = Enum(14)
+  val s_idle :: s_flush_sbuffer_req :: s_wait_flush_sbuffer_resp :: s_tlb_req :: s_wait_tlb_resp :: s_pm ::s_cache_req :: s_cache_resp :: s_misalign_merge_data :: s_latch_and_merge_data :: s_send_data :: s_wait_to_sbuffer :: s_wait_store_pipe_empty :: s_finish :: s_fof_fix_vl :: Nil = Enum(15)
   val state             = RegInit(s_idle)
   val stateNext         = WireInit(s_idle)
   val sbufferEmpty      = io.flush_sbuffer.empty
@@ -293,7 +294,7 @@ class VSegmentUnit (implicit p: Parameters) extends VLSUModule
 
   }.elsewhen(state === s_pm){
     when(exception_pa || exception_va || exception_gpa) {
-      stateNext := s_finish
+      stateNext := s_wait_store_pipe_empty
     } .otherwise {
       when(canHandleMisalign && isMisalignWire && !notCross16ByteWire || (isMisalignReg && !notCross16ByteReg && isFirstSplit && isVSegStore)) {
         stateNext := s_tlb_req
@@ -348,6 +349,9 @@ class VSegmentUnit (implicit p: Parameters) extends VLSUModule
 
   }.elsewhen(state === s_wait_to_sbuffer){
     stateNext := Mux(io.sbuffer.fire, s_finish, s_wait_to_sbuffer)
+
+  }.elsewhen(state === s_wait_store_pipe_empty){
+    stateNext := Mux(!io.sbuffer.valid, s_finish, s_wait_store_pipe_empty)
 
   }.elsewhen(state === s_finish){ // writeback uop
     stateNext := Mux(
@@ -456,6 +460,7 @@ class VSegmentUnit (implicit p: Parameters) extends VLSUModule
   io.dtlb.req.bits.fullva             := tlbReqVaddr
   io.dtlb.req.bits.checkfullva        := true.B
   io.dtlb.req.bits.size               := instMicroOp.alignedType(2,0)
+  io.dtlb.req.bits.fromHwPrefetch     := false.B
   io.dtlb.req.bits.memidx.is_ld       := isVSegLoad
   io.dtlb.req.bits.memidx.is_st       := isVSegStore
   io.dtlb.req.bits.debug.robIdx       := instMicroOp.uop.robIdx
@@ -472,7 +477,12 @@ class VSegmentUnit (implicit p: Parameters) extends VLSUModule
   segmentTrigger.io.fromCsrTrigger.triggerCanRaiseBpExp := io.fromCsrTrigger.triggerCanRaiseBpExp
   segmentTrigger.io.fromCsrTrigger.debugMode            := io.fromCsrTrigger.debugMode
   segmentTrigger.io.memType                             := isVSegLoad
-  segmentTrigger.io.fromLoadStore.vaddr                 := Mux(isMisalignReg, misalignVaddr, latchVaddr)
+  val latchTriggerVa = RegInit(0.U(XLEN.W))
+  val tlbRespForTrigger = io.dtlb.resp.fire && state === s_wait_tlb_resp
+  when (tlbRespForTrigger) {
+    latchTriggerVa := io.dtlb.resp.bits.triggerVa
+  }
+  segmentTrigger.io.fromLoadStore.vaddr                 := Mux(tlbRespForTrigger, io.dtlb.resp.bits.triggerVa, latchTriggerVa)
   segmentTrigger.io.fromLoadStore.isVectorUnitStride    := false.B
   segmentTrigger.io.fromLoadStore.mask                  := 0.U
 
@@ -961,4 +971,3 @@ class VSegmentUnit (implicit p: Parameters) extends VLSUModule
   io.exceptionInfo.bits.vl            := instMicroOp.exceptionVl.bits
   io.exceptionInfo.valid              := (state === s_finish) && instMicroOp.uop.exceptionVec.asUInt.orR && !isEmpty(enqPtr, deqPtr)
 }
-

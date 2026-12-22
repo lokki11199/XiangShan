@@ -194,6 +194,9 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
   val backendTriggerChainVec = VecInit(tdata.map(_.chain))
   val backendTriggerHitVec = WireInit(VecInit(Seq.fill(TriggerNum)(false.B)))
   val backendTriggerCanFireVec = RegInit(VecInit(Seq.fill(TriggerNum)(false.B)))
+  // Compare the pointer-masked effective address the DTLB returns, like LoadUnit/StoreUnit. rs1 still holds
+  // the unmasked address when the first DTLB response arrives.
+  val triggerVa = io.dtlb.resp.bits.triggerVa
 
   assert(state === s_invalid ||
     uop.fuOpType(1,0) === "b10".U ||
@@ -206,7 +209,7 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
   val store_hit = Wire(Vec(TriggerNum, Bool()))
   for (j <- 0 until TriggerNum) {
     store_hit(j) := !tdata(j).select && !debugMode && isNotLr && TriggerCmp(
-      vaddr,
+      triggerVa,
       tdata(j).tdata2,
       tdata(j).matchType,
       tEnableVec(j) && tdata(j).store
@@ -216,14 +219,14 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
   val load_hit = Wire(Vec(TriggerNum, Bool()))
   for (j <- 0 until TriggerNum) {
     load_hit(j) := !tdata(j).select && !debugMode && isNotSc && TriggerCmp(
-      vaddr,
+      triggerVa,
       tdata(j).tdata2,
       tdata(j).matchType,
       tEnableVec(j) && tdata(j).load
     )
   }
   backendTriggerHitVec := store_hit.zip(load_hit).map { case (sh, lh) => sh || lh }
-  // triggerCanFireVec will update at T+1
+  // triggerCanFireVec will update at T+1: compared in the cycle of the DTLB response, used in s_pm
   TriggerCheckCanFire(TriggerNum, backendTriggerCanFireVec, backendTriggerHitVec,
     backendTriggerTimingVec, backendTriggerChainVec)
 
@@ -261,21 +264,11 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
       exceptionVec(storeGuestPageFault) := io.dtlb.resp.bits.excp(0).gpf.st
       exceptionVec(loadGuestPageFault)  := io.dtlb.resp.bits.excp(0).gpf.ld
 
-      exceptionVec(breakPoint) := triggerBreakpoint
-      trigger                  := triggerAction
-
       when (!io.dtlb.resp.bits.miss) {
         io.out.bits.uop.debugInfo.tlbRespTime := GTimer()
-        when (!addrAligned || triggerDebugMode || triggerBreakpoint) {
-          // NOTE: when addrAligned or trigger fire, do not need to wait tlb actually
-          // check for miss aligned exceptions, tlb exception are checked next cycle for timing
-          // if there are exceptions, no need to execute it
-          state := s_finish
-          out_valid := true.B
-          atom_override_xtval := true.B
-        }.otherwise {
-          state := s_pm
-        }
+        // The trigger result for this response is registered and only known in s_pm. Misaligned accesses
+        // go there too, because an address breakpoint outranks the misaligned exception.
+        state := s_pm
       }
     }
   }
@@ -291,7 +284,12 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
       exceptionVec(storeAccessFault) || exceptionVec(loadAccessFault)
     val exception_pa_mmio_nc = pmp.mmio || Pbmt.isIO(pbmtReg) || Pbmt.isNC(pbmtReg)
     val exception_pa = pmp.st || pmp.ld || exception_pa_mmio_nc
-    when (exception_va || exception_pa) {
+    // A trigger or a misaligned address ends the access without the PMP check
+    val addrMisaligned = exceptionVec(loadAddrMisaligned) || exceptionVec(storeAddrMisaligned)
+    val skipPm = triggerDebugMode || triggerBreakpoint || addrMisaligned
+    exceptionVec(breakPoint) := triggerBreakpoint
+    trigger                  := triggerAction
+    when (skipPm || exception_va || exception_pa) {
       state := s_finish
       out_valid := true.B
       atom_override_xtval := true.B
@@ -300,10 +298,16 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
       state := Mux(sbuffer_empty, s_cache_req, s_wait_flush_sbuffer_resp);
     }
     // update storeAccessFault bit
-    exceptionVec(loadAccessFault) := exceptionVec(loadAccessFault) ||
-      (pmp.ld || exception_pa_mmio_nc) && isLr
-    exceptionVec(storeAccessFault) := exceptionVec(storeAccessFault) || pmp.st ||
-      (pmp.ld || exception_pa_mmio_nc) && !isLr
+    when (!skipPm) {
+      exceptionVec(loadAccessFault) := exceptionVec(loadAccessFault) ||
+        (pmp.ld || exception_pa_mmio_nc) && isLr
+      exceptionVec(storeAccessFault) := exceptionVec(storeAccessFault) || pmp.st ||
+        (pmp.ld || exception_pa_mmio_nc) && !isLr
+      
+      // if used atomic access mmio region, should report *accessFault first.
+      exceptionVec(loadAddrMisaligned)  := exceptionVec(loadAddrMisaligned) && !exception_pa_mmio_nc
+      exceptionVec(storeAddrMisaligned) := exceptionVec(storeAddrMisaligned) && !exception_pa_mmio_nc
+    }
   }
 
   when (state === s_wait_flush_sbuffer_resp) {
@@ -428,6 +432,7 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
     stdCnt := 0.U
     pdest1Valid := false.B
     pdest2Valid := false.B
+    exceptionVec := 0.U.asTypeOf(ExceptionVec())
   }
 
   /**
@@ -459,6 +464,7 @@ class AtomicsUnit(implicit p: Parameters) extends XSModule
   io.dtlb.req.bits.checkfullva := true.B
   io.dtlb.resp.ready      := true.B
   io.dtlb.req.bits.cmd    := Mux(isLr, TlbCmd.atom_read, TlbCmd.atom_write)
+  io.dtlb.req.bits.fromHwPrefetch := false.B
   io.dtlb.req.bits.debug.pc := uop.pc
   io.dtlb.req.bits.debug.robIdx := uop.robIdx
   io.dtlb.req.bits.debug.isFirstIssue := false.B

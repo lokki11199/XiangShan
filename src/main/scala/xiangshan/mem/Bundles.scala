@@ -70,6 +70,7 @@ object Bundles {
     val memBackTypeMM = Bool() // 1: main memory, 0: IO
     val hasException = Bool()
     val isHyper = Bool()
+    val pmTag16 = Bool()
     val isForVSnonLeafPTE = Bool()
     val isPrefetch = Bool()
     val isHWPrefetch = Bool()
@@ -247,6 +248,7 @@ object Bundles {
     val data_valid = Bool()
     // nc: is NC access
     val is_nc = Bool()
+    val isFrmMisAlignBuf = Bool()
   }
 
   class LoadNukeQueryRespBundle(implicit p: Parameters) extends XSBundle {
@@ -289,6 +291,7 @@ object Bundles {
     val toStoreMisalignBuffer = Input(new XSBundle {
       val sqPtr = new SqPtr
       val doDeq = Bool()
+      val cmtPtr = new SqPtr
 
       val uop = new DynInst()
     })

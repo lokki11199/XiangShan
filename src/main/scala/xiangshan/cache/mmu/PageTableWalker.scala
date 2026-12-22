@@ -253,7 +253,7 @@ class PTW()(implicit p: Parameters) extends XSModule with HasPtwConst with HasPe
   ptw_resp.apply(resp_pf, resp_af, resp_level, resp_pte, vpn, satp.asid, hgatp.vmid, vpn(sectortlbwidth - 1, 0), not_super = false, not_merge = false, bitmap_checkfailed.asBool)
 
   val normal_resp = mem_addr_update && !need_last_s2xlate && (guestFault || (w_mem_resp && find_pte) || (s_pmp_check && accessFault) || onlyS2xlate )
-  val stageHit_resp = hptw_resp_stage2
+  val stageHit_resp = hptw_resp_stage2 || (gvpn_gpf && mem_addr_update)
   io.resp.valid := !idle && Mux(stage1Hit, stageHit_resp, normal_resp)
   io.resp.bits.source := source
   io.resp.bits.resp := Mux(stage1Hit || (l3Hit || l2Hit) && guestFault && !pte_valid, stage1, ptw_resp)
@@ -300,7 +300,7 @@ class PTW()(implicit p: Parameters) extends XSModule with HasPtwConst with HasPe
   io.refill.level := level
   io.refill.req_info.source := source
 
-  io.hptw.req.valid := !s_hptw_req || !s_last_hptw_req
+  io.hptw.req.valid := (!s_hptw_req || !s_last_hptw_req) && !gvpn_gpf
   io.hptw.req.bits.id := FsmReqID.U(bMemID.W)
   io.hptw.req.bits.gvpn := get_pn(gpaddr)
   io.hptw.req.bits.source := source
@@ -328,6 +328,7 @@ class PTW()(implicit p: Parameters) extends XSModule with HasPtwConst with HasPe
     need_last_s2xlate := false.B
     hptw_pageFault := false.B
     hptw_accessFault := false.B
+    pte_valid := false.B
     full_gvpn_reg := io.req.bits.stage1.genPPN()
   }
 
@@ -997,13 +998,16 @@ class LLPTW(implicit p: Parameters) extends XSModule with HasPtwConst with HasPe
   when (io.hptw.resp.fire) {
     for (i <- state.indices) {
       when (state(i) === state_hptw_resp && io.hptw.resp.bits.id === entries(i).wait_id && io.hptw.resp.bits.h_resp.entry.tag === entries(i).ppn) {
+        val duplicateMemFire = mem_arb.io.out.fire &&
+          entries(i).req_info.s2xlate === mem_arb.io.out.bits.req_info.s2xlate &&
+          dup(entries(i).req_info.vpn, mem_arb.io.out.bits.req_info.vpn)
         val check_g_perm_fail = !io.hptw.resp.bits.h_resp.gaf && !io.hptw.resp.bits.h_resp.entry.perm.get.r
         when (check_g_perm_fail || io.hptw.resp.bits.h_resp.gaf || io.hptw.resp.bits.h_resp.gpf) {
           state(i) := state_mem_out
           entries(i).hptw_resp := io.hptw.resp.bits.h_resp
           entries(i).hptw_resp.gpf := io.hptw.resp.bits.h_resp.gpf || check_g_perm_fail
           entries(i).first_s2xlate_fault := io.hptw.resp.bits.h_resp.gaf || io.hptw.resp.bits.h_resp.gpf || check_g_perm_fail
-        }.otherwise{ // change the entry that is waiting hptw resp
+        }.elsewhen (!duplicateMemFire) { // Keep the same-cycle memory broadcast's state and wait_id.
           val need_to_waiting_vec = state.indices.map(i => state(i) === state_mem_waiting &&
             dup(entries(i).req_info.vpn, entries(io.hptw.resp.bits.id).req_info.vpn) &&
             entries(i).req_info.s2xlate === entries(io.hptw.resp.bits.id).req_info.s2xlate)

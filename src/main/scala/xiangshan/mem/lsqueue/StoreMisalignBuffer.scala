@@ -627,7 +627,7 @@ class StoreMisalignBuffer(implicit p: Parameters) extends XSModule
       wb.bits.elemIdx           := req.elemIdx
       wb.bits.alignedType       := req.alignedType
       wb.bits.mask              := req.mask
-      wb.bits.vaddr             := req.vaddr
+      wb.bits.vaddr             := req.fullva
       wb.bits.vaNeedExt         := req.vaNeedExt
       wb.bits.gpaddr            := req.gpaddr
       wb.bits.isForVSnonLeafPTE := req.isForVSnonLeafPTE
@@ -638,7 +638,8 @@ class StoreMisalignBuffer(implicit p: Parameters) extends XSModule
     }
   }
 
-  val flush = req_valid && req.uop.robIdx.needFlush(io.redirect)
+  val reqCommitted = isBefore(req.uop.sqIdx, io.sqControl.toStoreMisalignBuffer.cmtPtr)
+  val flush = req_valid && !reqCommitted && req.uop.robIdx.needFlush(io.redirect)
 
   when (flush || s2_needRevoke) {
     bufferState := s_idle
