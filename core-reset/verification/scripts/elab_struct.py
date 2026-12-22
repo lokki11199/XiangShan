@@ -80,7 +80,16 @@ def check_assert(mods, bad):
             if start < 0:
                 continue   # a property in another form: not counted
             found += 1
-            cond = body[start:at.start()]
+            # only the conditions of the blocks still open at the message: the other assertions of the same `always`
+            # are disabled by `reset` and must not be mixed in
+            text = re.sub(r'"[^"\n]*"', lambda m: " " * len(m.group(0)), body[start:at.start()])
+            stack = []
+            for t in re.finditer(r"\bif \(((?:(?!\) begin|\bif \().)*?)\) begin|\bbegin\b|\bend\b", text, re.S):
+                if t.group(0) != "end":
+                    stack.append(t.group(1) or "")
+                elif stack:
+                    stack.pop()
+            cond = " ".join(stack)
             # follow the named wires of the condition
             seen = set()
             todo = re.findall(r"\b[A-Za-z_]\w*\b", cond)

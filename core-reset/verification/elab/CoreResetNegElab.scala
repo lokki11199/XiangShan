@@ -27,13 +27,18 @@ object CoreResetNegElab {
     } catch {
       case e: Throwable =>
         Iterator.iterate(e)(_.getCause).takeWhile(_ != null).collectFirst { case r: IllegalArgumentException => r } match {
-          case Some(r) => println(s"NEG $name: REJECTED ${r.getMessage}")
+          case Some(r) =>
+            r.printStackTrace()   // a require without a message is found by its place
+            println(s"NEG $name: REJECTED ${r.getMessage}")
           case None =>
             println(s"NEG $name: ERROR $e")
             e.printStackTrace()
         }
     }
   }
+
+  // LazyModule is built without a `val` of its own here, so there is no name for the macro to take
+  implicit private val valName: ValName = ValName("dut")
 
   private def config(name: String, enable: Boolean, keep: Boolean): Parameters = {
     val (config0, _, _) = top.ArgParser.parse(Array("--config", name, "--fpga-platform", "--dfx", "false"))
@@ -50,7 +55,13 @@ object CoreResetNegElab {
       case XSCoreParamsKey => params
       case PerfCounterOptionsKey => up(PerfCounterOptionsKey).copy(perfDBHartID = params.HartId)
     })
-    DisableMonitors(q => LazyModule(new XSTile()(q)))(p)
+    // XSTile binds resources while it is built: it needs the BindingScope that the SoC top provides
+    DisableMonitors(q => LazyModule(new TileScope()(q)))(p)
+  }
+
+  private class TileScope(implicit p: Parameters) extends LazyModule with BindingScope {
+    val tile = LazyModule(new XSTile())
+    lazy val module = new LazyModuleImp(this) {}
   }
 
   private def build(name: String, negative: Boolean, other: Option[String]): Unit = name match {
