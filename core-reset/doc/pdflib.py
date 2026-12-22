@@ -155,6 +155,25 @@ def box(title, paras, kind='why'):
     return [t, Spacer(1, 6)]
 
 
+def red_box(title, paras):
+    """A call-out that must not be missed: thick red frame, red fill, white title bar."""
+    head = ParagraphStyle('redhead', parent=S['body'], fontName='DejaVu-Bold', fontSize=12.5, leading=16,
+                          textColor=colors.white, spaceAfter=0)
+    rows = [[Paragraph(mk(title), head)]]
+    for p in paras:
+        rows.append([Paragraph(mk(p), S['boxbody']) if isinstance(p, str) else p])
+    t = Table(rows, colWidths=[CONTENT_W])
+    t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#c01818')),
+                           ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#ffe3e3')),
+                           ('BOX', (0, 0), (-1, -1), 2.6, colors.HexColor('#c01818')),
+                           ('LEFTPADDING', (0, 0), (-1, -1), 8), ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+                           ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+                           ('TOPPADDING', (0, 0), (-1, 0), 6), ('BOTTOMPADDING', (0, 0), (-1, 0), 7),
+                           ('TOPPADDING', (0, 1), (-1, 1), 7), ('BOTTOMPADDING', (0, -1), (-1, -1), 7)]))
+    t.hAlign = 'LEFT'
+    return [t, Spacer(1, 8)]
+
+
 # ------------------------------------------------------------------ code and patch fragments
 class CodeBlock(Flowable):
     """Monospaced lines with a background colour per line; splits between pages."""
@@ -229,12 +248,15 @@ def _wrap_code(text):
 _DIFF = None
 
 
-def load_diff(base='7b16188'):
+BASE = 'f2145ad'     # kunminghu-v2, the base of the patch
+
+
+def load_diff(base=BASE):
     """git diff <base> HEAD -- src/ split per file: {path: [(kind, text, newlineno)]}"""
     global _DIFF
     if _DIFF is not None:
         return _DIFF
-    out = subprocess.run(['git', '-C', ROOT, 'diff', base, 'HEAD', '--', 'src/'], capture_output=True, text=True).stdout
+    out = subprocess.run(['git', '-C', ROOT, 'diff', base, 'HEAD', '--ignore-submodules', '--', 'src/'], capture_output=True, text=True).stdout
     files = {}
     cur = None
     newno = 0
@@ -260,7 +282,7 @@ def load_diff(base='7b16188'):
 
 def diff_stat():
     """list of (path, added, removed) from git diff --numstat"""
-    out = subprocess.run(['git', '-C', ROOT, 'diff', '--numstat', '7b16188', 'HEAD', '--', 'src/'],
+    out = subprocess.run(['git', '-C', ROOT, 'diff', '--numstat', BASE, 'HEAD', '--ignore-submodules', '--', 'src/'],
                          capture_output=True, text=True).stdout
     rows = []
     for ln in out.splitlines():

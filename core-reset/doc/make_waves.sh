@@ -1,5 +1,5 @@
 #!/bin/bash
-# VCD files for the timing diagrams of core-reset/doc/make_pdf.py (section 7.8): short traced simulations of the
+# VCD files for the timing diagrams of core-reset/doc/make_pdf.py (section 10.10): short traced simulations of the
 # verification testbench (TRACE_BUILD=1 builds go to verification/build/obj_*_trace, separate from the regression
 # builds; one build and one run at a time). The windows are found from events, not from fixed cycle numbers:
 # The testbench dumps about 40000 signals and Verilator ignores +VCD_FROM, so a run writes a big VCD from cycle 0 to

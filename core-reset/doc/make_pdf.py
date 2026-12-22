@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Generator of core-reset/xscore_reset_v6.pdf (the main deliverable of the core-only reset work, v6).
+"""Generator of the PDF of the core-only reset work.
 
-  python3 core-reset/doc/make_pdf.py            (from the repository root; reportlab 5, DejaVu fonts)
+  python3 core-reset/doc/make_pdf.py [OUT.pdf]     (reportlab, DejaVu fonts)
 
-The document is data driven: the numbers come from core-reset/verification/results_*.txt, coverage_*.json, the soak
-logs, the patch fragments from `git diff 7b16188 HEAD -- src/`; the diagrams are drawn (reportlab.graphics), the v5 VCD waveforms are not used in v6. A missing file gives "нет данных" in the text, not an error.
-Specification: core-reset/doc/SPEC_PDF.md.
+Default output: core-reset/verification/build/xscore_reset_draft.pdf (ignored by git). The committed
+core-reset/xscore_reset_v6.pdf is written only when its path is given.
+The document is data driven: the numbers come from core-reset/verification/results_*, coverage_*.json and
+regress_summary.txt through results.py (a missing result or one of the previous design prints "нет результата"),
+the patch fragments from `git diff f2145ad HEAD -- src/`, the waveforms from doc/make_waves.sh.
 """
-import json
 import os
 import sys
 
@@ -18,7 +19,7 @@ import results as R                      # noqa: E402
 from pdflib import Doc, diff_stat, ROOT  # noqa: E402
 import content_a, content_b, content_c, content_d, content_e   # noqa: E402
 
-OUT = os.path.join(ROOT, 'core-reset', 'xscore_reset_v6.pdf')
+DRAFT = os.path.join(ROOT, 'core-reset', 'verification', 'build', 'xscore_reset_draft.pdf')
 
 
 class Ctx:
@@ -34,20 +35,18 @@ def context():
     C.adapters = C.adapt_full['main'] if C.adapt_full else None
     C.eq = R.equiv()
     C.reg = R.regress()
-    C.soak = {c: R.soak(c) for c in ('FULL', 'CFG_KEEP')}
-    C.cov = {c: R.coverage(c) for c in ('FULL', 'CFG_KEEP')}
+    C.soak = {c: R.soak(c) for c in R.CFGS}
+    C.cov = {c: R.coverage(c) for c in R.CFGS}
     C.elab = R.elab()
     C.ident = R.ident()
-    C.rare = R.rare_seeds()
     C.rtl_dcache = R.rtl_dcache()
     C.tile = R.tile_iso()
-    C.verilator = None
-    try:
-        v = R.verilator_version()
-        if v:
-            C.verilator = v.split()[1] if v.startswith('Verilator') else v
-    except Exception:
-        pass
+    C.beu = R.beu()
+    C.neg = R.neg_elab()
+    C.cl2 = R.cl2()
+    C.wfi = R.wfi()
+    v = R.verilator_version()
+    C.verilator = v.split()[1] if v and v.startswith('Verilator') else v
 
     def fnum(x):
         return ('%.2f' % x).replace('.', ',')
@@ -55,37 +54,26 @@ def context():
     return C
 
 
-def main():
+def main(argv):
+    out = os.path.abspath(argv[1]) if len(argv) > 1 else DRAFT
+    os.makedirs(os.path.dirname(out), exist_ok=True)
     C = context()
-    short = 'Сброс XSCore без сброса L2 (v6): описание изменений'
-    doc = Doc(OUT, short, title='Сброс XSCore без сброса L2 (v6)')
-    story = []
-    story += content_a.front(C)
-    story += content_a.section1(C)
-    story += content_b.section2(C)
-    story += content_b.section3(C)
-    story += content_b.section4(C)
-    story += content_c.section5(C)
-    story += content_c.section6(C)
-    story += content_d.section7(C)
-    for f in (content_d.section71, content_d.section72, content_d.section73, content_d.section74,
-              content_d.section75, content_d.section76, content_d.section77, content_d.section78):
+    title = 'Сброс XSCore без сброса L2'
+    doc = Doc(out, title, title=title)
+    story = content_a.front(C)
+    for f in (content_a.section1, content_b.section2, content_b.section3, content_b.section4, content_c.section5,
+              content_c.section6, content_e.section7, content_e.section8, content_e.section9, content_d.section10,
+              content_e.section11):
         story += f(C)
-    story += content_e.section8(C)
-    story += content_e.section9(C)
-    story += content_e.section10(C)
     doc.build(story)
-    # summary: pages per top-level section
-    secs = [(t, p) for (lv, t, p) in doc.sections if lv == 1]
-    total = doc.page
-    print('written', OUT, 'pages', total)
-    for i, (t, p) in enumerate(secs):
-        end = secs[i + 1][1] if i + 1 < len(secs) else total
-        n = (end - p) + (1 if i + 1 < len(secs) and secs[i + 1][1] == end and False else 0)
-        print('  %-70s start p.%d, %d page(s)' % (t[:70], p, max(1, end - p + 1)))
-    json.dump({'pages': total, 'sections': doc.sections}, open(os.path.join(HERE, 'build_info.json'), 'w'),
-              ensure_ascii=False, indent=1)
+    print('written', out, 'pages', doc.page)
+    for lv, t, p in doc.sections:
+        if lv == 1:
+            print('  p.%-3d %s' % (p, t))
+    for n, st in sorted(R.STATUS.items()):
+        if st != 'ok':
+            print('  no result: %s (%s)' % (n, st))
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv)

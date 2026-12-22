@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Small streaming VCD reader for the waveforms of core-reset/doc/make_pdf.py (section 7.4), and the event
+"""Small streaming VCD reader for the waveforms of core-reset/doc/make_pdf.py (section 7.8), and the event
 checks that make_waves.sh uses to pick the simulation windows (no hard-coded cycle numbers).
 
-  python3 vcd.py extract <full1|case4|case5|case6> IN.vcd OUT.vcd [AFTER_CYCLE]
+  python3 vcd.py extract <full1|case4|case5> IN.vcd OUT.vcd [AFTER_CYCLE]
         looks for the event in IN.vcd (not before the testbench cycle AFTER_CYCLE), writes a small VCD around it
         (only the signals of SIGNALS); exit code 0 if the event was found, prints it
   python3 vcd.py info FILE.vcd        states of CoreResetCtrl over the file
@@ -17,14 +17,12 @@ import sys
 S_IDLE, S_QUIESCE, S_DRAIN, S_ISO, S_RESET, S_RELEASE = range(6)
 STATE_NAMES = ['sIdle', 'sQuiesce', 'sDrain', 'sIso', 'sReset', 'sRelease']
 
-# every signal used by the diagrams (names inside cr_tb; u_dc.u_q.state is the state of the DCache quiesce unit)
+# every signal used by the diagrams (names inside cr_tb)
 SIGNALS = [
-    'req', 'ctl_st', 'busy', 'early_block', 'gate_block', 'hold_probe', 'ack_probe', 'isolate', 'ctl_core_reset',
-    'core_rst', 'fe_rst', 'dc_alive', 'hart_in_reset', 'l1_freeze', 'quiesce_done', 'quiesce_idle', 'quiet0', 'quiet1',
-    'quiet2', 'iso_quiet', 'n_l1_lines', 'n_dir_lines', 'lb_v', 'lb_r', 'lb_par', 'lb_addr', 'lc_v', 'lc_r',
-    'lc_op', 'lc_par', 'ld_v', 'ld_r', 'le_v', 'le_r', 'la_v', 'la_r', 'cc_v', 'cc_r', 'gb_v', 'gb_r', 'db_v',
-    'db_r', 'c_gate', 'b_gate', 'ma_v', 'ma_r', 'wa_v', 'wa_r', 'ca_v', 'ca_r', 'cyc_tb', 
-    'u_dc.u_q.state', 'tgt_l1', 'tgt_dir', 'tgt_addr', 'u_l2.prb_v',
+    'req', 'ctl_st', 'busy', 'drain', 'isolate', 'ctl_core_reset', 'core_rst', 'fe_rst', 'hart_in_reset',
+    'l1_freeze', 'miss_idle', 'l1_idle', 'g0_ack_pend', 'quiet0', 'quiet1', 'quiet2', 'iso_quiet', 'n_l1_lines',
+    'n_dir_lines', 'lb_v', 'lb_r', 'lb_par', 'lb_addr', 'lc_v', 'lc_r', 'lc_op', 'lc_par', 'ld_v', 'ld_r', 'le_v',
+    'le_r', 'la_v', 'la_r', 'cc_v', 'cc_r', 'gb_v', 'gb_r', 'db_v', 'db_r', 'ca_v', 'ca_r', 'cyc_tb',
 ]
 
 
@@ -208,7 +206,7 @@ def find_case4(w, start=0):
     """a Probe offered by L2 in the first cycle of sDrain, not taken (held), delivered to the DCache after the reset"""
     st = w['ctl_st']
     for d in transitions(st, S_QUIESCE, S_DRAIN, start):
-        if w['lb_v'][d] == 1 and w['lb_r'][d] == 0 and w['hold_probe'][d] == 1:
+        if w['lb_v'][d] == 1 and w['lb_r'][d] == 0:
             ends = transitions(st, S_RELEASE, S_IDLE, d)
             if not ends:
                 continue
@@ -221,23 +219,7 @@ def find_case4(w, start=0):
     return False, 'no Probe offered in the first cycle of sDrain and answered after the reset', 0, 0, None
 
 
-def find_case6(w, start=0):
-    """a Probe offered by L2 in the first cycle of sIso, not taken (held), answered after the reset"""
-    st = w['ctl_st']
-    for d in transitions(st, S_DRAIN, S_ISO, start):
-        if w['lb_v'][d] == 1 and w['lb_r'][d] == 0 and w['hold_probe'][d] == 1:
-            ends = transitions(st, S_RELEASE, S_IDLE, d)
-            if not ends:
-                continue
-            acks = [i for i in range(ends[0], w.n) if w['lc_v'][i] == 1 and w['lc_r'][i] == 1 and w['lc_op'][i] in (4, 5)]
-            if not acks:
-                continue
-            return (True, 'Probe offered in the first cycle of sIso (sample %d), ProbeAck at %d' % (d, acks[0]),
-                    d - 40, acks[0] + 25, d)
-    return False, 'no Probe offered in the first cycle of sIso and answered after the reset', 0, 0, None
-
-
-CHECKS = {'full1': find_full1, 'case4': find_case4, 'case5': find_case5, 'case6': find_case6}
+CHECKS = {'full1': find_full1, 'case4': find_case4, 'case5': find_case5}
 
 
 def main(argv):

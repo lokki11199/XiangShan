@@ -1,5 +1,6 @@
-"""Readers of the results files of core-reset/verification for make_pdf.py. Every reader returns None (or an
-object with .ok False) when its file is missing, so that the document says "нет данных" instead of failing."""
+"""Readers of the results files of core-reset/verification for make_pdf.py. Every reader returns None when its
+file is missing or was produced for the previous design (or the run did not finish), so that the document says
+"нет результата" instead of printing an old number."""
 import json
 import os
 import re
@@ -9,7 +10,26 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 VER = os.path.join(ROOT, 'core-reset', 'verification')
 
 
+# a results file of the previous design is told by its content (not by its date: the model results stay valid when
+# only src/ changes, TESTPLAN 11)
+OLD_DESIGN = {
+    'results_rtl_dcache.txt': lambda t: 'KEEP+ISO2' in t or 'NO_REQ_IN_ISO' in t or 'rtl_dcache: runs=' not in t,
+    'results_tile_iso.txt': lambda t: 'tile_iso: runs=' not in t,
+    'results_elab.txt': lambda t: '7b16188' in t,
+}
+STATUS = {}     # name -> 'ok' | 'missing' | 'old'
+
+
 def _read(name):
+    txt = _read_any(name)
+    STATUS[name] = 'missing' if txt is None else 'ok'
+    if txt is not None and name in OLD_DESIGN and OLD_DESIGN[name](txt):
+        STATUS[name] = 'old'
+        return None
+    return txt
+
+
+def _read_any(name):
     p = os.path.join(VER, name)
     if not os.path.exists(p):
         return None
@@ -22,28 +42,25 @@ def _read(name):
 # ---------------------------------------------------------------- formal
 def formal(name):
     """results_formal_<f|k>.txt (formal/run_formal.sh): sections "=== configuration X": prove 100 / 16, covers, mutants.
-    Returns {'main': sec, 'iso2': sec, 'tools': str, 'final': int} (sec: prove {(rst, iso): (res, sec)}, cover,
-    covers, mutants [(name, res, cycle, props, engine)], equiv [(name, res)]). Also 'adapters' (results_formal_adapters)."""
+    Returns {'main': sec, 'tools': str, 'final': int} (sec: prove {rst: (res, sec)}, cover, covers,
+    mutants [(name, res, cycle, props, engine)]). Also 'adapters' (results_formal_adapters)."""
     txt = _read('results_formal_%s.txt' % name)
     if txt is None:
         return None
 
     def newsec():
-        return {'prove': {}, 'cover': None, 'covers': [], 'mutants': [], 'equiv': [], 'title': ''}
-    r = {'main': newsec(), 'iso2': newsec(), 'final': None, 'tools': None, 'bmc_note': False}
+        return {'prove': {}, 'cover': None, 'covers': [], 'mutants': [], 'title': ''}
+    r = {'main': newsec(), 'final': None, 'tools': None}
     cur = r['main']
     for line in txt.splitlines():
         m = re.match(r'=== configuration (\w+): (.*)', line)
         if m:
-            cur = r['iso2'] if m.group(1) in ('f2', 'k2') else r['main']
+            cur = r['main']
             cur['title'] = m.group(2)
             continue
-        m = re.match(r'(?:design|adapters) prove(?: rstCycles=(\d+))?(?: isoCycles=(\d+))? \(.*?\): (\w+)\s+\(([\d.]+) sec\)', line)
+        m = re.match(r'(?:design|adapters) prove(?: rstCycles=(\d+))? \(.*?\): (\w+)\s+\(([\d.]+) sec\)', line)
         if m:
-            cur['prove'][(int(m.group(1) or 0), int(m.group(2) or 1))] = (m.group(3), float(m.group(4)))
-            continue
-        if re.match(r'design\s+bmc: not run', line):
-            r['bmc_note'] = True
+            cur['prove'][int(m.group(1) or 0)] = (m.group(2), float(m.group(3)))
             continue
         m = re.match(r'design\s+cover[^:]*: (\w+) \((\d+) reached: (.*)\)', line)
         if m:
@@ -58,17 +75,13 @@ def formal(name):
         if m:
             cur['mutants'].append((m.group(1), m.group(2), int(m.group(3)), m.group(4).split(), 'pdr'))
             continue
-        m = re.match(r'(\w+)\s+prove: (\w+) \(equivalent', line)
-        if m:
-            cur['equiv'].append((m.group(1), m.group(2)))
-            continue
         m = re.match(r'(?:formal|adapters): (\d+) unexpected', line)
         if m:
             r['final'] = int(m.group(1))
             continue
         if line.startswith('tools:'):
             r['tools'] = line[6:].strip()
-    return r
+    return r if r['final'] is not None else None
 
 
 def adapters():
@@ -90,43 +103,44 @@ def equiv():
 
 
 # ---------------------------------------------------------------- regression
-CFGS = ['FULL', 'CFG_KEEP', 'ISO2', 'CFG_KEEP+ISO2']
+CFGS = ['FULL', 'CFG_KEEP']
 
 
 def regress():
-    """results_regress.txt: the same classification as scripts/regress_summary.py."""
+    """results_regress.txt: the same classification as scripts/regress_summary.py. None if the file or the summary
+    regress_summary.txt is missing."""
     txt = _read('results_regress.txt')
-    if txt is None:
+    summ = _read('regress_summary.txt')
+    if txt is None or summ is None:
         return None
     lines = [l for l in txt.splitlines() if l.startswith('CFG=')]
     skipped = [l for l in lines if ': SKIPPED' in l]
     lines = [l for l in lines if l not in skipped]
-    equiv_ = [l for l in lines if ' +EQUIV ' in l]
-    fonly = [l for l in lines if ' +FORMALONLY ' in l]
-    mut = [l for l in lines if 'MUTANT' in l and l not in equiv_ and l not in fonly]
+    mut = [l for l in lines if 'MUTANT' in l]
     naive = [l for l in lines if ' SCEN=4 ' in l]
-    good = [l for l in lines if l not in equiv_ and l not in mut and l not in naive and l not in fonly]
+    good = [l for l in lines if l not in mut and l not in naive]
+
+    def broken(l):
+        return 'BUILD-FAILED' in l or 'BENCH-ONLY' in l
 
     def caught(l):
-        return 'ERROR' in l or '%Error' in l or 'TIMEOUT' in l or 'RESULT: FAIL' in l
+        return not broken(l) and ('ERROR' in l or '%Error' in l or 'TIMEOUT' in l or 'RESULT: FAIL' in l)
 
     def reproduced(l):
-        return 'ERROR' in l or '%Error' in l or 'TIMEOUT' in l or 'problem reproduced' in l
+        return not broken(l) and ('ERROR' in l or '%Error' in l or 'TIMEOUT' in l or 'problem reproduced' in l)
 
     def passed(l):
         return 'RESULT: PASS' in l and 'ERROR' not in l and '%Error' not in l and 'TIMEOUT' not in l
 
     cfg = lambda l: l.split()[0][4:]
     scen = lambda l: int(re.search(r'SCEN=(\d+)', l).group(1))
-    res = {'cfg': {}, 'mut': {}, 'equiv': {}, 'skipped': len(skipped), 'total': len(lines),
-           'fonly': len(fonly), 'fonly_caught': sum(caught(l) for l in fonly)}
+    res = {'cfg': {}, 'mut': {}, 'skipped': len(skipped), 'total': len(lines)}
     for c in CFGS:
         f = lambda L: [l for l in L if cfg(l) == c]
         res['cfg'][c] = {
             'design': len(f(good)), 'design_pass': sum(passed(l) for l in f(good)),
             'naive': len(f(naive)), 'naive_rep': sum(reproduced(l) for l in f(naive)),
             'mut': len(f(mut)), 'mut_caught': sum(caught(l) for l in f(mut)),
-            'eq': len(f(equiv_)), 'eq_pass': sum(passed(l) for l in f(equiv_)),
         }
         sc = {}
         for l in f(good):
@@ -135,18 +149,14 @@ def regress():
             a[0] += 1
             a[1] += passed(l)
         res['cfg'][c]['by_scen'] = sc
-    for l in mut + equiv_:
-        m = re.search(r'MUTANT=(\S+)', l)
-        name = m.group(1)
-        tgt = res['equiv'] if l in equiv_ else res['mut']
-        d = tgt.setdefault(name, {})
-        a = d.setdefault(cfg(l), {'runs': 0, 'ok': 0, 'scen': set()})
+    for l in mut:
+        name = re.search(r'MUTANT=(\S+)', l).group(1)
+        a = res['mut'].setdefault(name, {}).setdefault(cfg(l), {'runs': 0, 'ok': 0, 'scen': set()})
         a['runs'] += 1
         a['scen'].add(scen(l))
-        a['ok'] += (passed(l) if l in equiv_ else caught(l))
-    res['not_ok'] = (
-        [l[:160] for l in good + equiv_ if not passed(l)] + [l[:160] for l in mut if not caught(l)] +
-        [l[:160] for l in naive if not reproduced(l)])
+        a['ok'] += caught(l)
+    res['not_ok'] = ([l[:160] for l in good if not passed(l)] + [l[:160] for l in mut if not caught(l)] +
+                     [l[:160] for l in naive if not reproduced(l)])
     res['complete'] = bool(lines) and not res['not_ok'] and not skipped
     return res
 
@@ -182,7 +192,7 @@ def coverage(cfg):
 
 
 def elab():
-    """results_elab.txt: full elaboration of XSNoCTop (written by the architect)"""
+    """results_elab.txt: full elaboration of XSNoCTop (check.sh elab_noc)"""
     return _read('results_elab.txt')
 
 
@@ -226,21 +236,71 @@ def rtl_dcache():
     return {'rows': rows, 'summary': summ, 'raw': txt}
 
 
-def tile_iso():
-    txt = _read('results_tile_iso.txt')
+def _summary(txt, name):
+    """the last line "<name>: runs=.. pass=.. fail=.. mutant-runs=.. caught=.. [skipped=..]" or None"""
+    m = re.findall(r'^%s: runs=(\d+) pass=(\d+) fail=(\d+) mutant-runs=(\d+) caught=(\d+)(?: skipped=(\d+))?' % name,
+                   txt, re.M)
+    if not m:
+        return None
+    return dict(zip(('runs', 'pass', 'fail', 'mruns', 'caught', 'skipped'), (int(x or 0) for x in m[-1])))
+
+
+def _script(fname, name, line_re):
+    """a results file of a script: its result lines and its summary line; None if missing, old or unfinished"""
+    txt = _read(fname)
     if txt is None:
         return None
-    rows = []
-    for l in txt.splitlines():
-        m = re.match(r'TILE CFG=(\w+)(?: MUTANT=(\w+))? : (.*)', l)
-        if m:
-            rows.append((m.group(1), m.group(2), m.group(3)))
-    return {'rows': rows, 'raw': txt, 'unexpected': (re.search(r'tile_iso: (\d+) unexpected', txt) or [None, None])[1]}
+    summ = _summary(txt, name)
+    if summ is None:
+        STATUS[fname] = 'old'
+        return None
+    return {'rows': re.findall(line_re, txt, re.M), 'summary': summ, 'raw': txt}
+
+
+def tile_iso():
+    return _script('results_tile_iso.txt', 'tile_iso', r'^TILE CFG=(\w+)(?: MUTANT=(\w+))? : (.*)')
+
+
+def beu():
+    return _script('results_beu.txt', 'beu', r'^beu CFG=(\w+) CASE=(\S+) SEED=(\d+)(?: MUTANT=(\w+))? : RESULT: (.*)')
+
+
+def neg_elab():
+    return _script('results_neg_elab.txt', 'neg_elab', r'^NEG CASE=(\w+)( CONTROL)? : RESULT: (\w+) ?(.*)')
+
+
+def cl2():
+    r = _script('results_cl2.txt', 'cl2_release', r'^CL2 CFG=(\w+) CASE=(\w+) SEED=(\d+)(?: MUTANT=(\w+))? : RESULT: (\w+) ?(.*)')
+    return r
+
+
+def wfi():
+    """results_wfi_wake.txt (scripts/run_wfi_wake.sh all)"""
+    txt = _read('results_wfi_wake.txt')
+    if txt is None:
+        return None
+    m = re.search(r'^wfi_wake: (\d+) unexpected', txt, re.M)
+    if not m:
+        STATUS['results_wfi_wake.txt'] = 'old'
+        return None
+    info = re.search(r'W0 wake by interrupts \(informative\): (.*)', txt)
+    return {'unexpected': int(m.group(1)),
+            'e4': 'E4 : RESULT: PASS' in txt,
+            'rows': re.findall(r'^WFI CFG=copy CASE=(\w+) SEED=\d+(?: MUTANT=(\w+))? : RESULT: (\w+) ?(.*)', txt, re.M),
+            'irq': re.findall(r'(\w+)(?:\(\w+\))?=(\w+)', info.group(1)) if info else []}
 
 
 def ident():
-    """identity of RTL with EnableCoreReset=false against 7b16188: lines of results_elab.txt"""
+    """identity of RTL with EnableCoreReset=false against f2145ad: lines of results_elab.txt"""
     txt = _read('results_elab.txt')
     if txt is None:
         return None
     return [l for l in txt.splitlines() if l.startswith(('identity', 'reference'))]
+
+
+def wfi_diff():
+    """the two-line change of the temporary copy of XSNoCTop (build/wfi/copy.diff, not in git)"""
+    for p in (os.path.join(ROOT, 'build', 'wfi', 'copy.diff'),):
+        if os.path.exists(p):
+            return open(p, errors='replace').read()
+    return None

@@ -1,4 +1,4 @@
-"""Timing diagrams (section 7.4) drawn from the small VCD files made by make_waves.sh (vcd.py reads them)."""
+"""Timing diagrams (section 7.8) drawn from the small VCD files made by make_waves.sh (vcd.py reads them)."""
 import os
 
 from reportlab.graphics.shapes import Drawing, Line, Rect, String
@@ -13,8 +13,6 @@ INK = colors.HexColor('#1f2328')
 GREY = colors.HexColor('#6b7280')
 LG = colors.HexColor('#dcdfe3')
 STATE_FILL = ['#e4f4e8', '#e6eefb', '#fff1d9', '#efe8f8', '#fdeaea', '#efe8f8']
-FST_FILL = ['#f0f1f3', '#fff1d9', '#efe8f8']
-FST_NAMES = ['sIdle', 'sDrain', 'sDone']
 C_OPS = {4: 'ProbeAck', 5: 'ProbeAckData', 6: 'Release', 7: 'ReleaseData'}
 C_COL = {4: '#1f7a35', 5: '#1f7a35', 6: '#2a5db0', 7: '#2a5db0'}
 
@@ -194,18 +192,40 @@ def _first(seq, a, b, start=0):
     return None
 
 
-def _w(w, name, i):
-    v = w[name][i]
-    return 1 if v else 0
+def _summary_w1(w):
+    st = w['ctl_st']
+    c0 = _first(st, 0, 1)
+    d = _first(st, 1, 2)
+    iso = _first(st, 2, 3)
+    rs = _first(st, 3, 4)
+    rl = _first(st, 4, 5)
+    idl = _first(st, 5, 0)
+    return dict(quiesce=d - c0, drain=iso - d, iso=rs - iso, reset=rl - rs, release=idl - rl, total=idl - c0)
 
 
-def _common_ctl_rows(r, w):
+def _state_row(r, w):
     st = w['ctl_st']
     r.state('состояние CoreResetCtrl', lambda i: st[i], vcd.STATE_NAMES, STATE_FILL)
-    r.bit('gateBlock (A l1d)', lambda i: w['gate_block'][i], '#b3261e')
-    r.bit('holdProbe (B держит)', lambda i: w['hold_probe'][i], '#c77a0a')
-    r.bit('ackProbe (гейт отвечает)', lambda i: w['ack_probe'][i], '#6b3fa0')
-    r.bit('isolate', lambda i: w['isolate'][i], '#6b3fa0')
+
+
+def _quiet_early(w):
+    return lambda i: 1 if (w['quiet1'][i] and w['quiet2'][i]) else 0
+
+
+def _quiet_all(w):
+    return lambda i: 1 if (w['quiet0'][i] and w['quiet1'][i] and w['quiet2'][i] and w['iso_quiet'][i]) else 0
+
+
+def _probe_row(r, w, label):
+    r.lvl2(label, lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 0,
+           lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 1)
+
+
+def _c_row(r, w, label, text=True):
+    def cev(i):
+        if w['lc_v'][i] == 1 and w['lc_r'][i] == 1:
+            return (C_OPS.get(w['lc_op'][i], '') if text else None, C_COL.get(w['lc_op'][i], '#6b7280'))
+    r.ev(label, cev)
 
 
 # ------------------------------------------------------------------------------------------------ diagram 1
@@ -221,49 +241,32 @@ def wave1():
     r = Rows(w, c0, c1, 'FULL, SCEN 1, seed 1: вся последовательность', tick=10)
     st = w['ctl_st']
     r.bit('req (запрос)', lambda i: w['req'][i], '#2a5db0')
-    r.state('состояние CoreResetCtrl', lambda i: st[i], vcd.STATE_NAMES, STATE_FILL)
-    r.bit('earlyBlock (A некогерентных)', lambda i: w['early_block'][i], '#b3261e')
-    r.bit('quiet некогерентных (l1i, i_mmio)', lambda i: 1 if (w['quiet1'][i] and w['quiet2'][i]) else 0, '#1f7a35')
-    r.state('DCacheQuiesceUnit', lambda i: w['u_dc.u_q.state'][i], FST_NAMES, FST_FILL)
-    r.bit('l1.done', lambda i: w['quiesce_done'][i], '#1f7a35')
-    r.bit('l1.idle', lambda i: w['quiesce_idle'][i], '#1f7a35')
-    r.bit('freeze (KEEP)', lambda i: w['l1_freeze'][i], '#6b3fa0')
+    _state_row(r, w)
+    r.bit('busy', lambda i: w['busy'][i], '#b3261e')
+    r.bit('missIdle (DCache)', lambda i: w['miss_idle'][i], '#1f7a35')
+    r.bit('earlyQuiet (l1i, ptw, MMIO)', _quiet_early(w), '#1f7a35')
+    r.bit('drain', lambda i: w['drain'][i], '#b3261e')
+    r.bit('gatesQuiet (все гейты)', _quiet_all(w), '#1f7a35')
+    r.bit('idle (DCache)', lambda i: w['l1_idle'][i], '#1f7a35')
+    r.bit('isolate', lambda i: w['isolate'][i], '#6b3fa0')
+    r.bit('coreReset', lambda i: w['ctl_core_reset'][i], '#b3261e')
+    r.bit('resetInFrontend', lambda i: w['fe_rst'][i], '#c77a0a')
     r.bus('строк в L1D', lambda i: w['n_l1_lines'][i])
     r.bus('строк в директории L2', lambda i: w['n_dir_lines'][i])
-
-    def cev(i):
-        if w['lc_v'][i] == 1 and w['lc_r'][i] == 1:
-            return (None, C_COL.get(w['lc_op'][i], '#6b7280'))
-    r.ev('C → L2: Release(Data) синий, ProbeAck зелёный', cev)
+    _c_row(r, w, 'C → L2: Release синий, ProbeAck зелёный')
 
     def dev(i):
         if w['ld_v'][i] == 1 and w['ld_r'][i] == 1:
             return (None, '#6b3fa0')
     r.ev('D ← L2 (ответы, Grant)', dev)
-    r.lvl2('B: Probe предложен / принят', lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 0,
-           lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 1)
-    r.bit('gateBlock', lambda i: w['gate_block'][i], '#b3261e')
-    r.bit('holdProbe', lambda i: w['hold_probe'][i], '#c77a0a')
-    r.bit('ackProbe', lambda i: w['ack_probe'][i], '#6b3fa0')
-    r.bit('isolate', lambda i: w['isolate'][i], '#6b3fa0')
-    r.bit('coreReset (сброс ядра)', lambda i: w['core_rst'][i], '#b3261e')
-    r.bit('сброс frontend', lambda i: w['fe_rst'][i], '#c77a0a')
-    r.bit('l1.alive', lambda i: w['dc_alive'][i], '#1f7a35')
+    _probe_row(r, w, 'B: Probe предложен / принят')
+    r.bit('ackPending гейта l1d', lambda i: w['g0_ack_pend'][i], '#6b3fa0')
     for i in range(c0 + 1, c1):
         if st[i] != st[i - 1] and st[i] is not None and st[i] < 6:
             r.mark(i, vcd.STATE_NAMES[st[i]])
-    return r.build(), msg
-
-
-def _summary_w1(w):
-    st = w['ctl_st']
-    c0 = _first(st, 0, 1)
-    d = _first(st, 1, 2)
-    iso = _first(st, 2, 3)
-    rs = _first(st, 3, 4)
-    rl = _first(st, 4, 5)
-    idl = _first(st, 5, 0)
-    return dict(flush=d - c0, drain=iso - d, iso=rs - iso, reset=rl - rs, release=idl - rl, total=idl - c0)
+    k = _summary_w1(w)
+    return r.build(), ('тактов в состояниях: sQuiesce %(quiesce)d, sDrain %(drain)d, sIso %(iso)d, sReset %(reset)d, '
+                       'sRelease %(release)d; всего %(total)d' % k)
 
 
 # ------------------------------------------------------------------------------------------------ diagram 2
@@ -278,29 +281,22 @@ def wave2():
     rs = _first(st, 3, 4, d)
     c0, c1 = d - 10, rs + 6
     r = Rows(w, c0, c1, 'KEEP, SCEN 6, seed 1, случай 5: Probe принят гейтом в последнем такте sQuiesce', tick=2)
-    r.state('состояние CoreResetCtrl', lambda i: st[i], vcd.STATE_NAMES, STATE_FILL)
-    r.state('DCacheQuiesceUnit', lambda i: w['u_dc.u_q.state'][i], FST_NAMES, FST_FILL)
-    r.bit('earlyBlock', lambda i: w['early_block'][i], '#b3261e')
-    r.bit('gateBlock (A l1d)', lambda i: w['gate_block'][i], '#b3261e')
-    r.bit('holdProbe', lambda i: w['hold_probe'][i], '#c77a0a')
-    r.lvl2('B от L2: предложен / принят гейтом', lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 0,
-           lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 1)
+    _state_row(r, w)
+    r.bit('busy', lambda i: w['busy'][i], '#b3261e')
+    r.bit('drain', lambda i: w['drain'][i], '#b3261e')
+    _probe_row(r, w, 'B от L2: предложен / принят гейтом')
     r.bit('B гейт → буфер → DCache (gb_v)', lambda i: w['gb_v'][i], '#2a5db0')
-    r.bit('C из DCache (dc → буфер → гейт, cc_v)', lambda i: w['cc_v'][i], '#2a5db0')
-
-    def cev(i):
-        if w['lc_v'][i] == 1 and w['lc_r'][i] == 1:
-            return (C_OPS.get(w['lc_op'][i], ''), C_COL.get(w['lc_op'][i], '#6b7280'))
-    r.ev('C к L2 (гейт принял и отдал)', cev)
-    r.bit('quiet гейта l1d (quiet0)', lambda i: w['quiet0'][i], '#1f7a35')
-    r.bit('l1.done', lambda i: w['quiesce_done'][i], '#1f7a35')
-    r.bit('l1.idle', lambda i: w['quiesce_idle'][i], '#1f7a35')
-    r.bit('coreReset', lambda i: w['core_rst'][i], '#b3261e')
+    r.bit('C из DCache (cc_v)', lambda i: w['cc_v'][i], '#2a5db0')
+    _c_row(r, w, 'C к L2: ProbeAck(Data), зелёным', text=False)
+    r.bit('quiet гейта l1d', lambda i: w['quiet0'][i], '#1f7a35')
+    r.bit('missIdle', lambda i: w['miss_idle'][i], '#1f7a35')
+    r.bit('idle', lambda i: w['l1_idle'][i], '#1f7a35')
     r.bit('isolate', lambda i: w['isolate'][i], '#6b3fa0')
+    r.bit('coreReset', lambda i: w['ctl_core_reset'][i], '#b3261e')
     r.mark(d - 1, 'Probe принят', '#1f7a35')
     r.mark(d, 'sDrain', '#6b7280')
     r.mark(rs, 'sReset', '#b3261e')
-    return r.build(), msg, dict(drain=rs - d)
+    return r.build(), ('Probe принят в последнем такте sQuiesce; от входа в sDrain до sReset %d тактов' % (rs - d))
 
 
 # ------------------------------------------------------------------------------------------------ diagram 3
@@ -320,23 +316,15 @@ def wave3():
             break
     c0, c1 = d - 6, ack + 10
     r = Rows(w, c0, c1, 'KEEP, SCEN 6, seed 1, случай 4: Probe toN грязной строки в первом такте sDrain', tick=10)
-    r.state('состояние CoreResetCtrl', lambda i: st[i], vcd.STATE_NAMES, STATE_FILL)
-    r.bit('earlyBlock', lambda i: w['early_block'][i], '#b3261e')
-    r.bit('gateBlock', lambda i: w['gate_block'][i], '#b3261e')
-    r.bit('holdProbe', lambda i: w['hold_probe'][i], '#c77a0a')
-    r.bit('isolate, freeze', lambda i: w['isolate'][i], '#6b3fa0')
-    r.bit('coreReset', lambda i: w['core_rst'][i], '#b3261e')
-    r.bit('сброс frontend', lambda i: w['fe_rst'][i], '#c77a0a')
-    r.bit('l1.alive', lambda i: w['dc_alive'][i], '#1f7a35')
-    r.lvl2('B: Probe предложен L2, не принят (уровень) / принят', lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 0,
-           lambda i: w['lb_v'][i] == 1 and w['lb_r'][i] == 1)
-    # the output of the B buffer inside the core reset domain is garbage in reset: masked
-    r.bit('B на входе DCache (db_v; в сбросе скрыто)', lambda i: (w['db_v'][i] if not w['core_rst'][i] else 0), '#2a5db0')
-
-    def cev(i):
-        if w['lc_v'][i] == 1 and w['lc_r'][i] == 1:
-            return (C_OPS.get(w['lc_op'][i], ''), C_COL.get(w['lc_op'][i], '#6b7280'))
-    r.ev('C к L2 (ответ на Probe)', cev)
+    _state_row(r, w)
+    r.bit('busy', lambda i: w['busy'][i], '#b3261e')
+    r.bit('drain', lambda i: w['drain'][i], '#b3261e')
+    r.bit('isolate = freeze', lambda i: w['isolate'][i], '#6b3fa0')
+    r.bit('coreReset', lambda i: w['ctl_core_reset'][i], '#b3261e')
+    r.bit('resetInFrontend', lambda i: w['fe_rst'][i], '#c77a0a')
+    _probe_row(r, w, 'B: Probe у L2 (не принят / принят)')
+    r.bit('B на входе DCache (в сбросе скрыто)', lambda i: (w['db_v'][i] if not w['core_rst'][i] else 0), '#2a5db0')
+    _c_row(r, w, 'C к L2 (ответ на Probe)')
     r.mark(d, 'sDrain', '#6b7280')
     rs = _first(st, 3, 4, d)
     r.mark(rs, 'sReset', '#b3261e')
@@ -344,7 +332,8 @@ def wave3():
     r.mark(_first(st, 2, 3, d), 'sIso', '#6b3fa0')
     r.mark(e, 'sIdle', '#1f7a35')
     r.mark(ack, 'ProbeAck%s' % ('Data' if w['lc_op'][ack] == 5 else ''), '#1f7a35')
-    return r.build(), msg, dict(held=ack - d, reset=_first(st, 4, 5, d) - rs)
+    return r.build(), ('Probe предложен в первом такте sDrain, ответ — через %d тактов, после сброса; sReset %d тактов'
+                       % (ack - d, _first(st, 4, 5, d) - rs))
 
 
 # ------------------------------------------------------------------------------------------------ diagram 4
@@ -358,25 +347,23 @@ def wave4():
     st = w['ctl_st']
     rs = _first(st, 3, 4, d)
     c0, c1 = d - 4, rs + 10
-    r = Rows(w, c0, c1, 'KEEP, опережение изоляции и момент установки сброса (тот же сброс, случай 4)', tick=1, label_w=150)
-    r.state('состояние CoreResetCtrl', lambda i: st[i], vcd.STATE_NAMES, STATE_FILL)
-    r.bit('holdProbe (функция регистра состояния)', lambda i: w['hold_probe'][i], '#c77a0a')
+    r = Rows(w, c0, c1, 'KEEP: опережение изоляции и установка сброса (тот же прогон, случай 4)', tick=1, label_w=150)
+    _state_row(r, w)
     r.bit('B от L2: valid (L2 предлагает Probe)', lambda i: w['lb_v'][i], '#b3261e')
     r.bit('B ready гейта к L2', lambda i: w['lb_r'][i], '#1f7a35')
-    r.bit('quiet всех гейтов и l1.done && idle', lambda i: 1 if (w['quiet0'][i] and w['quiet1'][i] and w['quiet2'][i]
-                                                                  and w['iso_quiet'][i] and w['quiesce_done'][i]
-                                                                  and w['quiesce_idle'][i]) else 0, '#1f7a35')
-    r.bit('coreReset (регистр)', lambda i: w['ctl_core_reset'][i], '#b3261e')
+    r.bit('gatesQuiet && idle', lambda i: 1 if (_quiet_all(w)(i) and w['l1_idle'][i]) else 0, '#1f7a35')
+    r.bit('busy (регистр)', lambda i: w['busy'][i], '#b3261e')
     r.bit('isolate (регистр)', lambda i: w['isolate'][i], '#6b3fa0')
-    r.bit('сброс внутри ядра (после синхронизатора)', lambda i: w['core_rst'][i], '#c77a0a')
-    r.bit('выход ядра: A valid из DCache (мусор в сбросе)', lambda i: w['ca_v'][i], '#c77a0a')
-    r.bit('выход ядра: C valid из буфера (мусор)', lambda i: w['cc_v'][i], '#c77a0a')
-    r.bit('на стороне тайла: A valid к L2 (la_v)', lambda i: w['la_v'][i], '#2a5db0')
-    r.bit('на стороне тайла: C valid к L2 (lc_v)', lambda i: w['lc_v'][i], '#2a5db0')
+    r.bit('coreReset (регистр)', lambda i: w['ctl_core_reset'][i], '#b3261e')
+    r.bit('сброс внутри ядра (после ResetGen)', lambda i: w['core_rst'][i], '#c77a0a')
+    r.bit('A valid из DCache (в сбросе мусор)', lambda i: w['ca_v'][i], '#c77a0a')
+    r.bit('C valid из буфера (в сбросе мусор)', lambda i: w['cc_v'][i], '#c77a0a')
+    r.bit('сторона тайла: A valid к L2', lambda i: w['la_v'][i], '#2a5db0')
+    r.bit('сторона тайла: C valid к L2', lambda i: w['lc_v'][i], '#2a5db0')
     r.mark(d, 'sDrain', '#6b7280')
     r.mark(_first(st, 2, 3, d), 'sIso: isolate := 1', '#6b3fa0')
     r.mark(rs, 'sReset: coreReset := 1', '#b3261e')
-    return r.build(), msg, dict(rs=rs - d)
+    return r.build(), ('тот же прогон: от входа в sDrain до coreReset %d такта, изоляция на такт раньше' % (rs - d))
 
 
 def available():
