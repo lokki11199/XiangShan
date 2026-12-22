@@ -1,76 +1,78 @@
 // ============================================================================
-// Formal harness (v6): TLQuiesceGate (TL-C edge of the DCache and two early TL-UL edges) + TLResetIsolation
-// (the ICache control registers: core MMIO -> gate -> TLResetIsolation -> manager in the core) + CoreResetCtrl
-// (six states: sIdle, sQuiesce, sDrain, sIso, sReset, sRelease; level reset), with an unconstrained environment
-// that only obeys TileLink and the DCache drain rule. Models: ../model/cr_ctl_models.sv, one-to-one with
-// CoreReset.scala; spec: core-reset/verification/TESTPLAN.md section 2.2, core-reset/DESIGN.md section 2.
-// Configurations (defines): FULL by default (KEEP = 0: L1D reset with the core, Probes answered by the gate while
-// the core is in reset); CFG_KEEP (KEEP = 1: L1D kept, Probes held in L2); RST16 (rstCycles = 16 instead of 100,
-// for the bounded runs); ISO2 (isoCycles = 2). Run with -DFORMAL (drops the models' $error).
+// Formal harness: CoreResetCtrl, the XSTile wiring and four TLQuiesceGate (the TL-C edge of the DCache, a TL-UL
+// client, the core MMIO client of the ICache control registers, the manager edge of those registers), with an
+// unconstrained environment that only obeys TileLink and the DCache drain rules. Models:
+// ../model/cr_ctl_models.sv; spec: core-reset/verification/TESTPLAN.md section 4.1, core-reset/DESIGN.md rev. 3.
+// Configurations (defines): FULL by default (KEEP = 0: L1D reset with the core, the gate answers Probes while
+// isolated); CFG_KEEP (KEEP = 1: L1D kept, Probes wait in L2); RST16 (rstCycles = 16 instead of 100, for the
+// bounded runs). Run with -DFORMAL (drops the models' $error).
 //
-// Gates: g0 (TL-C, DCache) is blocked by gate_block (from sDrain); g1 (UL client) and g2 (core MMIO to the ICache
-// control registers) are "early": blocked by early_block (from sQuiesce). early_quiet = quiet1 && quiet2;
-// gates_quiet = quiet0 && quiet1 && quiet2 && iso_quiet.
+// Gates: g0 (TL-C, DCache) and g3 (icachectrl, core side = manager) are blocked by gate_block (sDrain); g1 (UL
+// client) and g2 (core MMIO to the ICache control registers) are "early": blocked by early_block (the whole
+// sequence). early_quiet = quiet1 && quiet2; gates_quiet = all four. All four are isolated by isolate.
 //
-// Environment (assumptions A1..A14 of TESTPLAN 2.2; each is no stronger than a guarantee of the design):
-//   A1  opcodes: L2 on D: Grant, GrantData, ReleaseAck, CBOAck (code 2); UL D: AccessAck(Data); core (outside the
-//       freedom window): A AcquireBlock / AcquirePerm / CBO (code 5), C ProbeAck(Data) / Release(Data), UL A PutFull / Get
+// Environment (assumptions; each new one is confirmed by an RTL check, TESTPLAN 4.1):
+//   A1  opcodes: L2 on D: Grant, GrantData, ReleaseAck, CBOAck (code 2); UL D: AccessAck(Data); core (running):
+//       A AcquireBlock / AcquirePerm / CBO (code 5), C ProbeAck(Data) / Release(Data), UL A PutFull / Get
 //   A2  the beats of one message keep the opcode (TileLink 4.1)
 //   A3  a response only to an open request (Grant <-> Acquire, CBOAck <-> CBO, ReleaseAck <-> Release,
 //       AccessAck <-> Get / Put, GrantAck <-> Grant, ProbeAck <-> Probe)
 //   A4  at most 5 open transactions of each kind (finite source IDs)
 //   A5  freedom window core_free = !rst && (sIso || sReset): EVERY output of the core is unconstrained in every
-//       cycle (TL, l1_done, l1_idle, alive, fe_any). sReset: the asynchronous assertion of the core reset (RDC);
-//       sIso: the core is alive but isolated, allowing everything is weaker than reality, so the proof is stronger
-//   A6  in the core reset outside the window (tile reset, sRelease while the synchroniser holds): valid 0,
-//       alive 0, done 0; idle stays free
+//       cycle (TL, miss_idle, l1_idle, fe_any). sReset: the asynchronous assertion of the core reset (RDC);
+//       sIso: the core is alive but isolated, allowing everything is weaker than reality
+//   A6  in the core reset outside the window (tile reset, sRelease while the synchroniser holds): valid 0;
+//       miss_idle, l1_idle stay free
 //   A7  the frontend leaves reset 2 cycles after the rest of the core; the controller's core_in_reset is fe_any
 //       in the window, else fe_rst
-//   A8  the DCache starts no Release outside sIdle / sQuiesce (DCacheImp assert "Release started after the drain
-//       reported done", checked by the RTL test K3 and by S19)
-//   A10 l1_done -> (l1_req || l1_req_q) (DCacheQuiesceUnit: sDone needs req in the previous cycle; FakeDCache:
-//       done := req in the same cycle)
-//   A11 alive = 0 in reset, rises not later than 6 cycles after the synchroniser releases, then stays
-//   A12 before the first sequence the core runs (alive = 1)
 //   A13 req, the Probe offered by L2, every ready: free; NO stability assumption on valid (TileLink 4.1 lets a
 //       sender retract an unaccepted beat)
-//   A14 l1_idle is free in every cycle (a flag of the current cycle, promises nothing)
+//   The DCache (running core only):
+//   A14 l1_idle -> miss_idle (DESIGN 4.1)
+//   A15 A.valid of L1D, an open Acquire (to the last beat of its response) or CBO -> !miss_idle (K2).
+//       GrantAck not included: it may wait in l1d_to_l2_buffer with an empty MissQueue
+//   A16 busy_q && miss_idle_q && !isolate -> miss_idle (K12, assertion of CoreResetCtrl)
+//   A17 a Release on C or an open Release -> !l1_idle (K2, D15). ProbeAck not included: it may be buffered
+//   A18 (an open Release gets its ReleaseAck whatever channel B does) needs no constraint: D is free of B here
 // Reference trackers below count transactions independently of the gate's own counters: A, D, E on the
 // L2 side; Probes and C messages on the core side (a Probe that the gate answers itself never reaches the
 // core: it is tracked apart, from the L2 side).
 //
-// Properties (assert), numbers of v5 kept where the meaning is the same:
+// Properties (assert):
 //   P1  in sIso and sReset nothing is outstanding across the boundary and no message is half transferred
 //   P2  in sIso, sReset and sRelease nothing crosses the boundary on any channel
 //   P3  a Probe is never offered to the core while it is in reset, isolated, or before the gates open
 //   P4  a multi-beat message on A is never cut by the gate
 //   P5  the gates report quiet only when nothing is outstanding
-//   P6  the core reset is asserted only in sReset, inReset = coreReset
-//   P7  a Probe reaches the DCache only after it reports alive (its ProbeQueue is out of reset)
-//   P8  channel B is closed (held or answered) only in the procedure (sDrain .. sRelease); P8B after the
-//       request dropped it is closed for a bounded time outside sDrain
-//   P8N FULL: Probes are held exactly in sDrain and sIso; while the gate answers, a Probe offered is taken at
-//       once unless the previous ProbeAck is still pending, and a pending ProbeAck is always offered to L2
+//   P6  the core reset is asserted exactly in sReset, core_in_reset = coreReset
+//   P7  a Probe reaches the DCache only with the frontend out of reset (after the first core reset: before it,
+//       the start of the core after the tile reset is upstream's)
+//   P8  channel B is closed only in sDrain .. sRelease (or by the gate's pending ProbeAck)
+//   P8B after the request dropped B is closed for a bounded time outside sDrain
+//   P8N FULL: no Probe is taken in sDrain; while isolated a Probe offered is taken at once unless the previous
+//       ProbeAck is pending, and a pending ProbeAck is always offered to L2
 //   P9  once the sequence started, no new request of an early gate (non-coherent agents) crosses on A
-//   P10 in sDrain the non-coherent agents are quiet
+//   P10 on entry into sDrain no Get / Put of the non-coherent agents and no Acquire / CBO of L1D is open
 //   P11 hartIsInReset == busy == !sIdle
 //   P12 the gate's own answers: one Probe at a time, exactly one ProbeAck NtoN, never in the middle of a C
-//       message of the core, only without KEEP, only in sReset / sRelease
+//       message of the core, only without KEEP, taken only while isolated
 //   P13 the core leaves reset only after the request dropped
 //   P14 every core reset lasts at least rstCycles (TileLink 1.9.3 3.2.2: 100 cycles with valid low)
-//   P15 isolation: while isolate is high no signal on the tile side of a gate or of TLResetIsolation depends
-//       on the core, and nothing is offered to the core
-//   P16 the isolation covers the core reset (asserted and in its synchroniser); isolate == sIso | sReset | sRelease
+//   P15 isolation: while isolate is high no signal on the tile side of a gate depends on the core, and nothing
+//       is offered to the core
+//   P16 isolate == sIso | sReset | sRelease; it covers the core reset (asserted and in its synchroniser)
 //   P17 channel B is held or answered whenever the core is isolated
 //   P18 channel B is held from the first cycle of sDrain
-//   P19 the isolation starts (decision of sDrain) only after l1.done, l1.idle and all quiet in the decision cycle
+//   P19 the isolation starts only after miss_idle, idle and all gates quiet in the decision cycle
 //   P20 the core runs again (sIdle after sRelease) only when the frontend is out of reset
-//   P21 the core reset rises only after isolate stood for isoCycles cycles (R3)
-//   P22 isolate falls only after sRelease with alive and the frontend out of reset a cycle earlier (R4)
-//   P23 l1.req == sQuiesce | sDrain | sIso
-//   P24 l1.freeze == (KEEP && isolate)
-//   P25 busy does not drop between two sequences; it falls only from sRelease with the request low
-// Covers C1..C14 (non-vacuity), see the end of the file.
+//   P21 sIso lasts exactly one cycle and the core reset rises after exactly one isolated cycle
+//   P22 isolate falls only after sRelease with the frontend out of reset and the request low a cycle earlier
+//   P24 freeze == (KEEP && isolate)
+//   P25 busy falls only from sRelease with the request low and the frontend out of reset
+//   P26 sQuiesce ends exactly on miss_idle && early_quiet (it does not depend on Probes or Releases)
+//   P27 a request seen in sRelease leads to sReset
+//   P28 l1.block == busy
+// Covers C1..C16 (non-vacuity), see the end of the file.
 // ============================================================================
 module fv_boundary #(
 `ifdef CFG_KEEP
@@ -79,18 +81,13 @@ module fv_boundary #(
   parameter bit KEEP = 0,
 `endif
 `ifdef RST16
-  parameter int RST = 16,
+  parameter int RST = 16
 `else
-  parameter int RST = 100,
-`endif
-`ifdef ISO2
-  parameter int ISO = 2
-`else
-  parameter int ISO = 1
+  parameter int RST = 100
 `endif
 ) (
   input logic clk,
-  input logic req, l1_done, l1_idle, alive, fe_any,
+  input logic req, miss_idle, l1_idle, fe_any,
   // gate 0 (DCache, TL-C) core side
   input logic c_a_v, input logic [2:0] c_a_op,
   input logic c_b_r,
@@ -106,7 +103,7 @@ module fv_boundary #(
   // gate 1 (uncached, TL-UL)
   input logic u_a_v, input logic [2:0] u_a_op, input logic u_d_r,
   input logic m_a_r, input logic m_d_v, input logic [2:0] m_d_op,
-  // gate 2 + TLResetIsolation: core MMIO client (v) -> ICache control registers in the core (k)
+  // gates 2 and 3: core MMIO client (v) -> ICache control registers in the core (k)
   input logic v_a_v, input logic [2:0] v_a_op, input logic v_d_r,
   input logic k_a_r, input logic k_d_v, input logic [2:0] k_d_op
 );
@@ -115,8 +112,7 @@ module fv_boundary #(
   always_ff @(posedge clk) rst <= 1'b0;
 
   // ---------------- DUT ----------------
-  logic busy, in_reset, hart_in_reset, l1_req, l1_freeze, early_block, gate_block, hold_probe, ack_probe, core_reset; logic [2:0] st;
-  logic core_in_reset;
+  logic busy, drain, core_reset, early_block, gate_block, l1_block, freeze, hart_in_reset, in_reset; logic [2:0] st;
   logic ack_pend0;
   logic quiet0, quiet1;
   // gate 0 wires
@@ -132,7 +128,7 @@ module fv_boundary #(
   logic [2:0] g1_oco, g1_ocp; logic [31:0] g1_ocd;
 
   logic isolate;
-  cr_gate #(1, "l1d") g0 (.clk, .rst, .block(gate_block), .hold_b(hold_probe), .ack_b(ack_probe), .quiet(quiet0),
+  cr_gate #(1, !KEEP, "l1d") g0 (.clk, .rst, .block(gate_block), .quiet(quiet0),
     .ack_pend(ack_pend0), .isolate,
     .ia_valid(c_a_v), .ia_ready(c_a_r), .ia_op(c_a_op), .ia_param(2'd0), .ia_src(4'd1), .ia_addr(4'd0), .ia_data(32'd0),
     .ib_valid(c_b_v), .ib_ready(c_b_r), .ib_param(c_b_par), .ib_addr(c_b_addr),
@@ -145,7 +141,7 @@ module fv_boundary #(
     .od_valid(l_d_v), .od_ready(l_d_r), .od_op(l_d_op), .od_param(2'd0), .od_src(4'd1), .od_sink(4'd0), .od_data(32'd0),
     .oe_valid(l_e_v), .oe_ready(l_e_r), .oe_sink(l_e_sink));
 
-  cr_gate #(0, "ul") g1 (.clk, .rst, .block(early_block), .hold_b(hold_probe), .ack_b(ack_probe), .quiet(quiet1),
+  cr_gate #(0, 0, "ul") g1 (.clk, .rst, .block(early_block), .quiet(quiet1),
     .ack_pend(), .isolate,
     .ia_valid(u_a_v), .ia_ready(u_a_r), .ia_op(u_a_op), .ia_param(2'd0), .ia_src(4'd0), .ia_addr(4'd0), .ia_data(32'd0),
     .ib_valid(g1_ibv), .ib_ready(1'b1), .ib_param(g1_ibp), .ib_addr(g1_iba),
@@ -158,15 +154,16 @@ module fv_boundary #(
     .od_valid(m_d_v), .od_ready(m_d_r), .od_op(m_d_op), .od_param(2'd0), .od_src(4'd0), .od_sink(4'd0), .od_data(32'd0),
     .oe_valid(g1_oev), .oe_ready(1'b1), .oe_sink(g1_oes));
 
-  // gate 2 (core MMIO to its ICache control registers) -> TLResetIsolation -> manager in the core
-  logic quiet2, iso_quiet;
+  // gate 2 (core MMIO to its ICache control registers) -> gate 3 (icachectrl) -> manager in the core
+  logic quiet2, quiet3;
   logic v_a_r, v_d_v, w_a_v, w_a_r, w_d_v, w_d_r, k_a_v, k_d_r; logic [2:0] v_d_op, w_a_op, w_d_op, k_a_op;
-  logic [1:0] w_a_par, v_d_par; logic [3:0] w_a_src, w_a_addr, w_d_src, k_a_src, k_a_addr, v_d_src, v_d_sink;
+  logic [1:0] w_a_par, v_d_par, w_d_par, k_a_par; logic [3:0] w_a_src, w_a_addr, w_d_src, w_d_sink, k_a_src, k_a_addr, v_d_src, v_d_sink;
   logic [31:0] w_a_dat, w_d_dat, k_a_dat, v_d_dat;
   logic g2_ibv, g2_icr, g2_ier, g2_obr, g2_ocv, g2_oev; logic [1:0] g2_ibp; logic [3:0] g2_iba, g2_ocs, g2_oca, g2_oes;
   logic [2:0] g2_oco, g2_ocp; logic [31:0] g2_ocd;
-  cr_gate #(0, "icachectrl_client") g2 (.clk, .rst, .block(early_block), .hold_b(hold_probe), .ack_b(ack_probe),
-    .quiet(quiet2), .ack_pend(), .isolate,
+  logic g3_ibv, g3_icr, g3_ier, g3_obr, g3_ocv, g3_oev; logic [1:0] g3_ibp; logic [3:0] g3_iba, g3_ocs, g3_oca, g3_oes;
+  logic [2:0] g3_oco, g3_ocp; logic [31:0] g3_ocd;
+  cr_gate #(0, 0, "icachectrl_client") g2 (.clk, .rst, .block(early_block), .quiet(quiet2), .ack_pend(), .isolate,
     .ia_valid(v_a_v), .ia_ready(v_a_r), .ia_op(v_a_op), .ia_param(2'd0), .ia_src(4'd0), .ia_addr(4'd0), .ia_data(32'd0),
     .ib_valid(g2_ibv), .ib_ready(1'b1), .ib_param(g2_ibp), .ib_addr(g2_iba),
     .ic_valid(1'b0), .ic_ready(g2_icr), .ic_op(3'd0), .ic_param(3'd0), .ic_src(4'd0), .ic_addr(4'd0), .ic_data(32'd0),
@@ -177,16 +174,24 @@ module fv_boundary #(
     .oc_valid(g2_ocv), .oc_ready(1'b1), .oc_op(g2_oco), .oc_param(g2_ocp), .oc_src(g2_ocs), .oc_addr(g2_oca), .oc_data(g2_ocd),
     .od_valid(w_d_v), .od_ready(w_d_r), .od_op(w_d_op), .od_param(2'd0), .od_src(4'd0), .od_sink(4'd0), .od_data(w_d_dat),
     .oe_valid(g2_oev), .oe_ready(1'b1), .oe_sink(g2_oes));
-  cr_iso #("icachectrl") iso (.clk, .rst, .isolate, .quiet(iso_quiet),
-    .ia_valid(w_a_v), .ia_ready(w_a_r), .ia_op(w_a_op), .ia_src(w_a_src), .ia_addr(w_a_addr), .ia_data(w_a_dat),
-    .id_valid(w_d_v), .id_ready(w_d_r), .id_op(w_d_op), .id_src(w_d_src), .id_data(w_d_dat),
-    .oa_valid(k_a_v), .oa_ready(k_a_r), .oa_op(k_a_op), .oa_src(k_a_src), .oa_addr(k_a_addr), .oa_data(k_a_dat),
-    .od_valid(k_d_v), .od_ready(k_d_r), .od_op(k_d_op), .od_src(4'd0), .od_data(32'd0));
+  cr_gate #(0, 0, "icachectrl") g3 (.clk, .rst, .block(gate_block), .quiet(quiet3), .ack_pend(), .isolate,
+    .ia_valid(w_a_v), .ia_ready(w_a_r), .ia_op(w_a_op), .ia_param(2'd0), .ia_src(w_a_src), .ia_addr(w_a_addr), .ia_data(w_a_dat),
+    .ib_valid(g3_ibv), .ib_ready(1'b1), .ib_param(g3_ibp), .ib_addr(g3_iba),
+    .ic_valid(1'b0), .ic_ready(g3_icr), .ic_op(3'd0), .ic_param(3'd0), .ic_src(4'd0), .ic_addr(4'd0), .ic_data(32'd0),
+    .id_valid(w_d_v), .id_ready(w_d_r), .id_op(w_d_op), .id_param(w_d_par), .id_src(w_d_src), .id_sink(w_d_sink), .id_data(w_d_dat),
+    .ie_valid(1'b0), .ie_ready(g3_ier), .ie_sink(4'd0),
+    .oa_valid(k_a_v), .oa_ready(k_a_r), .oa_op(k_a_op), .oa_param(k_a_par), .oa_src(k_a_src), .oa_addr(k_a_addr), .oa_data(k_a_dat),
+    .ob_valid(1'b0), .ob_ready(g3_obr), .ob_param(2'd0), .ob_addr(4'd0),
+    .oc_valid(g3_ocv), .oc_ready(1'b1), .oc_op(g3_oco), .oc_param(g3_ocp), .oc_src(g3_ocs), .oc_addr(g3_oca), .oc_data(g3_ocd),
+    .od_valid(k_d_v), .od_ready(k_d_r), .od_op(k_d_op), .od_param(2'd0), .od_src(4'd0), .od_sink(4'd0), .od_data(32'd0),
+    .oe_valid(g3_oev), .oe_ready(1'b1), .oe_sink(g3_oes));
 
-  cr_ctrl #(.KEEP(KEEP), .RST_CYCLES(RST), .ISO_CYCLES(ISO)) u_ctl (.clk, .rst, .req, .busy, .in_reset, .hart_in_reset,
-    .l1_req, .l1_freeze, .l1_done, .l1_idle, .l1_alive(alive), .core_in_reset,
-    .early_block, .gate_block, .hold_probe, .ack_probe, .early_quiet(quiet1 && quiet2),
-    .gates_quiet(quiet0 && quiet1 && quiet2 && iso_quiet), .isolate, .core_reset, .st);
+  logic core_in_reset;
+  cr_ctrl #(.RST_CYCLES(RST)) u_ctl (.clk, .rst, .req, .miss_idle, .idle(l1_idle), .core_in_reset,
+    .early_quiet(quiet1 && quiet2), .gates_quiet(quiet0 && quiet1 && quiet2 && quiet3),
+    .busy, .drain, .isolate, .core_reset, .st);
+  cr_tile_wire #(KEEP) u_wire (.clk, .rst, .busy, .drain, .isolate, .core_reset,
+    .early_block, .gate_block, .l1_block, .freeze, .hart_in_reset, .in_reset);
 
   // controller state (st is an extra output of the model for the checkers); codes of TESTPLAN section 0
   wire s_idle = st == 3'd0, s_quiesce = st == 3'd1, s_drain = st == 3'd2, s_iso = st == 3'd3, s_reset = st == 3'd4, s_release = st == 3'd5;
@@ -221,9 +226,9 @@ module fv_boundary #(
   // opcodes of the model: A 5 = CBO (RTL 12..14), D 2 = CBOAck (RTL 8)
   logic c_mid, d0_mid, a1_mid, d1_mid; logic [2:0] c_mop, d0_mop, a1_mop, d1_mop;
   logic [2:0] r_acq, r_cbo, r_gack, r_prb, r_rel, r_get, r_put, r_gprb;
-  // path 2, counted on the core-manager side of TLResetIsolation: requests and responses of the manager
-  wire fa2 = w_a_v && w_a_r, fd2 = w_d_v && w_d_r;               // tile side of TLResetIsolation
-  wire fka = k_a_v && k_a_r, fkd = k_d_v && k_d_r;               // core side of TLResetIsolation
+  // path 2, counted on both sides of the icachectrl gate: requests and responses of the manager
+  wire fa2 = w_a_v && w_a_r, fd2 = w_d_v && w_d_r;               // tile side of g3
+  wire fka = k_a_v && k_a_r, fkd = k_d_v && k_d_r;               // core side of g3
   logic a2_mid, d2_mid, ka_mid, kd_mid; logic [2:0] a2_mop, d2_mop, kd_mop; logic [2:0] r_u2, r_k;
   wire a2_last = a2_mid || w_a_op != 3'd0;
   wire d2_last = d2_mid || w_d_op != 3'd1;
@@ -268,24 +273,24 @@ module fv_boundary #(
 
   // ---------------- history registers ----------------
   logic ran = 1'b0;                    // the core has been reset at least once
-  always_ff @(posedge clk) if (!rst && in_reset) ran <= 1'b1;
-  logic pv = 1'b0;   // past valid
-  logic p_alive, p_core_rst;
-  always_ff @(posedge clk) begin pv <= !rst; p_alive <= alive; p_core_rst <= core_rst; end
+  always_ff @(posedge clk) if (!rst && core_reset) ran <= 1'b1;
   logic [7:0] rcnt;   // cycles in sReset
   always_ff @(posedge clk) rcnt <= (rst || !s_reset) ? 8'd0 : ((rcnt == 8'hff) ? rcnt : rcnt + 8'd1);
   logic st_reset_q; always_ff @(posedge clk) st_reset_q <= rst ? 1'b0 : s_reset;
   logic [7:0] rcnt_q; always_ff @(posedge clk) rcnt_q <= rcnt;
-  logic [2:0] st_q; logic isolate_q, alive_q, core_in_reset_q, busy_q, l1_req_q, core_reset_q, req_q, l1_done_q, l1_idle_q, fe_rst_q, gq_q;
+  logic [2:0] st_q; logic isolate_q, core_in_reset_q, busy_q, core_reset_q, req_q, req_qq, miss_idle_q, l1_idle_q,
+                          fe_rst_q, gq_q, early_quiet_q;
   logic [7:0] iso_run;                 // consecutive cycles with isolate high before this cycle
-  wire all_quiet = quiet0 && quiet1 && quiet2 && iso_quiet;
+  wire all_quiet = quiet0 && quiet1 && quiet2 && quiet3;
   always_ff @(posedge clk) begin
     if (rst) begin
-      st_q <= 3'd0; isolate_q <= 1'b0; alive_q <= 1'b0; core_in_reset_q <= 1'b0; busy_q <= 1'b0; l1_req_q <= 1'b0;
-      core_reset_q <= 1'b0; req_q <= 1'b0; l1_done_q <= 1'b0; l1_idle_q <= 1'b0; fe_rst_q <= 1'b0; gq_q <= 1'b0; iso_run <= 8'd0;
+      st_q <= 3'd0; isolate_q <= 1'b0; core_in_reset_q <= 1'b0; busy_q <= 1'b0; core_reset_q <= 1'b0; req_q <= 1'b0;
+      req_qq <= 1'b0; miss_idle_q <= 1'b0; l1_idle_q <= 1'b0; fe_rst_q <= 1'b0; gq_q <= 1'b0; early_quiet_q <= 1'b0;
+      iso_run <= 8'd0;
     end else begin
-      st_q <= st; isolate_q <= isolate; alive_q <= alive; core_in_reset_q <= core_in_reset; busy_q <= busy; l1_req_q <= l1_req;
-      core_reset_q <= core_reset; req_q <= req; l1_done_q <= l1_done; l1_idle_q <= l1_idle; fe_rst_q <= fe_rst; gq_q <= all_quiet;
+      st_q <= st; isolate_q <= isolate; core_in_reset_q <= core_in_reset; busy_q <= busy; core_reset_q <= core_reset;
+      req_q <= req; req_qq <= req_q; miss_idle_q <= miss_idle; l1_idle_q <= l1_idle; fe_rst_q <= fe_rst;
+      gq_q <= all_quiet; early_quiet_q <= quiet1 && quiet2;
       iso_run <= isolate ? ((iso_run == 8'hff) ? iso_run : iso_run + 8'd1) : 8'd0;
     end
   end
@@ -305,8 +310,8 @@ module fv_boundary #(
       assume(v_a_op == 3'd0 || v_a_op == 3'd4);
       assume(k_d_op == 3'd0 || k_d_op == 3'd1);
     end
-    // A6: the core in reset, but not in the window: reset values (l1_idle stays free)
-    if (core_rst && !core_free) assume(!c_a_v && !c_c_v && !c_e_v && !u_a_v && !v_a_v && !k_d_v && !alive && !l1_done);
+    // A6: the core in reset, but not in the window: valid low (miss_idle, l1_idle stay free)
+    if (core_rst && !core_free) assume(!c_a_v && !c_c_v && !c_e_v && !u_a_v && !v_a_v && !k_d_v);
     // A2: the beats of one message keep the opcode
     if (core_run && c_mid && c_c_v) assume(c_c_op == c_mop);
     if (d0_mid && l_d_v) assume(l_d_op == d0_mop);
@@ -323,30 +328,21 @@ module fv_boundary #(
     if (core_run && c_e_v) assume(r_gack != 0);
     if (core_run && c_c_v && !c_mid && (c_c_op == 3'd4 || c_c_op == 3'd5)) assume(r_prb != 0);
     if (core_run && k_d_v && !kd_mid) assume(r_k != 0);
-    // A8: DCache drain: no new Release once the controller has left sIdle / sQuiesce
-    if (core_run && c_c_v && !c_mid && (c_c_op == 3'd6 || c_c_op == 3'd7)) assume(s_idle || s_quiesce);
     // A4: finite number of outstanding transactions (source IDs)
     if (core_run && c_a_v) assume(r_acq < 3'd6);
     if (l_b_v) assume(r_prb < 3'd6);
     if (core_run && c_c_v && !c_mid && (c_c_op == 3'd6 || c_c_op == 3'd7)) assume(r_rel < 3'd6);
     if (core_run && u_a_v && !a1_mid) assume(r_get + r_put < 3'd6);
     if (core_run && v_a_v && !a2_mid) assume(r_u2 < 3'd6);
-    // A10: DCache handshakes
-    if (core_run && l1_done) assume(l1_req || l1_req_q);
-    // A12: normal operation before the first sequence: the DCache is up
-    if (!ran && !core_free && !rst) assume(alive);
+    // A14..A17: the DCache
+    if (core_run && l1_idle) assume(miss_idle);
+    if (core_run && (c_a_v || r_acq != 3'd0)) assume(!miss_idle);
+    if (!rst && busy_q && miss_idle_q && !isolate) assume(miss_idle);
+    if (core_run && ((c_c_v && (c_c_op == 3'd6 || c_c_op == 3'd7)) || r_rel != 3'd0)) assume(!l1_idle);
   end
   // TileLink 4.1 lets a sender retract a beat that was not accepted, so there is NO stability assumption on any
   // channel (A13): the proof holds for senders that retract (the gate itself retracts an unaccepted A when it
   // closes). Only the beats of a burst belong to one message (assumed above).
-  // A11: cycles since the core left reset while alive is still low
-  logic [2:0] alive_wait;
-  always_ff @(posedge clk) alive_wait <= (rst || core_rst || core_free || alive) ? 3'd0 : alive_wait + 3'd1;
-  always_comb if (pv && !core_free) begin
-    // alive stays high once the DCache is out of reset, and rises within 6 cycles after it
-    if (p_alive && !core_rst && !p_core_rst) assume(alive);
-    if (alive_wait >= 3'd6) assume(alive);
-  end
 
   // ---------------- properties ----------------
   // beats that cross to / from the core (a Probe answered by the gate does not)
@@ -356,8 +352,8 @@ module fv_boundary #(
   wire nothing_outstanding = r_acq == 0 && r_gack == 0 && r_prb == 0 && r_rel == 0 && r_get == 0 && r_put == 0 &&
                              !c_mid && !d0_mid && !a1_mid && !d1_mid && r_u2 == 0 && r_k == 0 && !a2_mid && !d2_mid &&
                              !ka_mid && !kd_mid;
-  // isolation: tile side of every gate and of TLResetIsolation, and what is offered to the core
-  wire tile_side_quiet = !l_a_v && (!l_c_v || ack_pend0) && !l_e_v && !l_d_r && (!l_b_r || (ack_probe && !ack_pend0)) &&
+  // isolation: tile side of every gate, and what is offered to the core
+  wire tile_side_quiet = !l_a_v && (!l_c_v || ack_pend0) && !l_e_v && !l_d_r && (!l_b_r || (!KEEP && !ack_pend0)) &&
                          !m_a_v && !m_d_r && !w_a_v && !w_d_r && !w_a_r && !w_d_v;
   wire core_side_quiet = !c_b_v && !c_d_v && !u_d_v && !v_d_v && !k_a_v && !k_d_r;
   logic [7:0] hold_noreq; logic st_was_reset, st_was_release, st_drain_q;
@@ -366,8 +362,8 @@ module fv_boundary #(
       hold_noreq <= '0; st_was_reset <= 1'b0; st_was_release <= 1'b0; st_drain_q <= 1'b0;
     end else begin
       st_was_reset <= s_reset; st_was_release <= s_release; st_drain_q <= s_drain;
-      // consecutive cycles with B closed (held or answered), the request low, outside sDrain
-      hold_noreq <= (req || s_drain || !(hold_probe || ack_probe)) ? 8'd0 :
+      // consecutive cycles with B closed, the request low, outside sDrain
+      hold_noreq <= (req || s_drain || !(gate_block || isolate)) ? 8'd0 :
                     ((hold_noreq == 8'hff) ? hold_noreq : hold_noreq + 8'd1);
     end
   end
@@ -379,38 +375,42 @@ module fv_boundary #(
     P4_a_message_not_cut:   assert(!(a1_mid && u_a_v) || m_a_v);
     P5_quiet_is_sound:      assert(!all_quiet || nothing_outstanding);
     P6_reset_only_in_reset: assert(core_reset == s_reset && in_reset == core_reset);
-    P7_no_probe_before_alive: assert(!c_b_v || alive);
-    P8_b_closed_only_in_procedure: assert(!(hold_probe || ack_probe) || s_drain || s_iso || s_reset || s_release);
-    P8B_closed_bounded_after_req:  assert(hold_noreq <= 8'(RST + ISO + 16));
-    P8N_held_only_in_drain_iso: assert(KEEP || hold_probe == (s_drain || s_iso));
-    P8N_taken_at_once:        assert(!(ack_probe && !ack_pend0 && l_b_v) || l_b_r);
+    P7_no_probe_to_frontend_in_reset: assert(!(ran && c_b_v) || !fe_rst);
+    P8_b_closed_only_in_procedure: assert(!(s_idle || s_quiesce) || ack_pend0 || (c_b_v == l_b_v && l_b_r == c_b_r));
+    P8B_closed_bounded_after_req:  assert(hold_noreq <= 8'(RST + 17));
+    P8N_not_taken_in_drain:   assert(KEEP || !s_drain || !fb0);
+    P8N_taken_at_once:        assert(KEEP || !(isolate && !ack_pend0 && l_b_v) || l_b_r);
     P8N_ack_offered:          assert(!ack_pend0 || (l_c_v && l_c_op == 3'd4));
     P9_no_new_noncoherent:    assert(s_idle || !((fa1 && !a1_mid) || (fa2 && !a2_mid)));
     P10_noncoherent_quiet_in_drain: assert(!s_drain || (r_get == 0 && r_put == 0 && !a1_mid && !d1_mid && r_u2 == 0 &&
                                       r_k == 0 && !a2_mid && !d2_mid && !ka_mid && !kd_mid));
+    P10_no_acquire_on_drain_entry: assert(!(s_drain && !st_drain_q) || r_acq == 0);
     P11_hart_in_reset_is_busy: assert(hart_in_reset == busy && busy == !s_idle);
     P12_one_at_a_time:        assert(r_gprb <= 3'd1);
     P12_ack_is_NtoN:          assert(!fcg || (l_c_op == 3'd4 && l_c_par == 3'd5));
     P12_ack_follows_probe:    assert(!fcg || r_gprb == 3'd1 || fbg);
     P12_not_inside_c_msg:     assert(!(fcg && c_mid));
     P12_only_without_keep:    assert(!KEEP || (!fbg && !fcg && !ack_pend0));
-    P12_take_only_in_reset:   assert(!fbg || s_reset || s_release);
+    P12_take_only_isolated:   assert(!fbg || isolate);
     P13_reset_until_req_drops: assert(!(s_release && st_was_reset && req_q));
     P14_reset_at_least_rst:   assert(!(st_reset_q && !s_reset) || rcnt_q >= 8'(RST));
     P15_isolation_tile_side:  assert(!isolate || tile_side_quiet);
     P15_isolation_core_side:  assert(!isolate || core_side_quiet);
     P16_isolation_covers_reset: assert(!(core_reset || cr_q2) || isolate);
     P16_isolation_only_in_procedure: assert(isolate == (s_iso || s_reset || s_release));
-    P17_b_closed_when_isolated: assert(!isolate || hold_probe || ack_probe);
-    P18_b_held_from_first_drain_cycle: assert(!s_drain || (hold_probe && !c_b_v && !fb0));
-    P19_decision_after_done_idle: assert(!(isolate && !isolate_q) || (l1_done_q && l1_idle_q && gq_q));
+    P17_b_closed_when_isolated: assert(!isolate || (!c_b_v && (!l_b_r || (!KEEP && !ack_pend0))));
+    P18_b_held_from_first_drain_cycle: assert(!s_drain || (gate_block && !c_b_v && !fb0));
+    P19_decision_after_drained: assert(!(isolate && !isolate_q) || (miss_idle_q && l1_idle_q && gq_q));
     P20_run_only_after_frontend: assert(!(s_idle && st_was_release) || !fe_rst_q);
-    P21_iso_lead:             assert(!(core_reset && !core_reset_q) || iso_run >= 8'(ISO));
-    P22_iso_drop_after_core_up: assert(!(isolate_q && !isolate) || (st_q == 3'd5 && alive_q && !core_in_reset_q));
-    P23_l1_req_through_iso:   assert(l1_req == (s_quiesce || s_drain || s_iso));
-    P24_freeze_from_iso:      assert(l1_freeze == (KEEP && isolate));
-    P25_no_busy_gap:          assert(!(st_q == 3'd5 && s_idle && req_q));
-    P25_busy_falls_only_from_release: assert(!(busy_q && !busy) || (st_q == 3'd5 && !req_q));
+    P21_iso_lead:             assert(!(core_reset && !core_reset_q && st_q != 3'd5) || iso_run == 8'd1);
+    P21_iso_one_cycle:        assert(!(st_q == 3'd3) || s_reset);
+    P22_iso_drop_after_core_up: assert(!(isolate_q && !isolate) || (st_q == 3'd5 && !core_in_reset_q && !req_q));
+    P24_freeze_is_isolate:    assert(freeze == (KEEP && isolate));
+    P25_busy_falls_only_from_release: assert(!(busy_q && !busy) || (st_q == 3'd5 && !req_q && !core_in_reset_q));
+    P26_quiesce_ends:         assert(!(st_q == 3'd1 && miss_idle_q && early_quiet_q) || s_drain);
+    P26_quiesce_holds:        assert(!(st_q == 3'd1 && !(miss_idle_q && early_quiet_q)) || s_quiesce);
+    P27_release_req_to_reset: assert(!(st_q == 3'd5 && req_q) || s_reset);
+    P28_block_is_busy:        assert(l1_block == busy);
   end
 `endif
 
@@ -419,15 +419,13 @@ module fv_boundary #(
   logic st_prb, st_rel, st_acq, st_gack, st_cmid, st_get, st_amid, seen_reset, bheld, held_then_delivered;
   logic long_reset, long_reset_done, gate_answered, gate_answered_done;
   logic st_k, garbage_seen, garbage_done, c5_offered, c5_reset, c5_done;
-  logic c10_seen1, c10_gapfree, c10_done, c11_off, c11_reset, c11_done, c12_a, c12_b, c13_a, c13_b, c14_a;
-  wire core_rise = core_reset && !core_reset_q;
+  logic c10_done, c11_off, c11_reset, c11_done, c12_a, c12_b, c13_a, c13_b, c15_a, c16_a;
   always_ff @(posedge clk) begin
     if (rst) begin
       {st_prb, st_rel, st_acq, st_gack, st_cmid, st_get, st_amid, seen_reset, bheld, held_then_delivered} <= '0;
       {long_reset, long_reset_done, gate_answered, gate_answered_done} <= '0;
       {st_k, garbage_seen, garbage_done, c5_offered, c5_reset, c5_done} <= '0;
-      {c10_seen1, c10_done, c11_off, c11_reset, c11_done, c12_a, c12_b, c13_a, c13_b, c14_a} <= '0;
-      c10_gapfree <= 1'b1;
+      {c10_done, c11_off, c11_reset, c11_done, c12_a, c12_b, c13_a, c13_b, c15_a, c16_a} <= '0;
     end else begin
       if (s_idle && req) begin
         st_prb <= r_prb != 0; st_rel <= r_rel != 0; st_acq <= r_acq != 0; st_gack <= r_gack != 0;
@@ -447,14 +445,11 @@ module fv_boundary #(
       if (long_reset && s_idle) long_reset_done <= 1'b1;
       if (fcg && (s_reset || s_release)) gate_answered <= 1'b1;
       if (gate_answered && s_idle) gate_answered_done <= 1'b1;
-      // C10: two core resets in a row, busy high all the time between them
-      if (core_rise) begin
-        if (c10_seen1 && c10_gapfree) c10_done <= 1'b1;
-        c10_seen1 <= 1'b1;
-      end
-      if (c10_seen1 && !busy) c10_gapfree <= 1'b0;
-      // C11: Probe offered in sIso (held), then FULL: answered by the gate; KEEP: delivered after the sequence
-      if (s_iso && l_b_v && !fb0) c11_off <= 1'b1;
+      // C10: two core resets in a row through sRelease -> sReset, busy high all the time (P25)
+      if (st_q == 3'd5 && s_reset && busy && busy_q) c10_done <= 1'b1;
+      // C11: Probe offered in sIso, then FULL: taken by the gate already in sIso; KEEP: held, delivered after
+      // the sequence
+      if (s_iso && l_b_v && (KEEP ? !fb0 : fbg)) c11_off <= 1'b1;
       if (c11_off && s_reset) c11_reset <= 1'b1;
       if (c11_reset && ((KEEP && fbc) || (!KEEP && fcg))) c11_done <= 1'b1;
       // C12: request dropped in sQuiesce, the sequence still reaches sReset and sIdle
@@ -463,8 +458,10 @@ module fv_boundary #(
       // C13: the gate's own ProbeAck still pending in sIdle, then channel B open again (Probe to the core)
       if (ack_pend0 && s_idle) c13_a <= 1'b1;
       if (c13_a && fbc) c13_b <= 1'b1;
-      // C14: sIso lasts two cycles, then sReset
-      if (s_iso && st_q == 3'd3) c14_a <= 1'b1;
+      // C15: a Release open on entry into sDrain, then sReset
+      if (s_drain && !st_drain_q && r_rel != 0) c15_a <= 1'b1;
+      // C16: the request high for exactly one cycle, in sRelease (then a second reset and sIdle)
+      if (st_q == 3'd5 && req_q && !req_qq && !req) c16_a <= 1'b1;
     end
   end
   wire cv1  = seen_reset && st_prb && st_rel && st_acq && st_cmid;
@@ -475,7 +472,8 @@ module fv_boundary #(
   wire cv11 = c11_done && s_idle;
   wire cv12 = c12_b && s_idle && !req;
   wire cv13 = c13_b;
-  wire cv14 = c14_a && s_reset;
+  wire cv15 = c15_a && s_reset;
+  wire cv16 = c16_a && s_idle;
 `ifndef COVER_AS_ASSERT
   always_comb if (!rst) begin
     C1_inflight_at_start_then_reset: cover(cv1);
@@ -491,7 +489,8 @@ module fv_boundary #(
     C11_probe_offered_in_iso:        cover(cv11 && s_idle);
     C12_request_dropped_in_quiesce:  cover(cv12);
     if (!KEEP) C13_ack_pending_survives_idle: cover(cv13);
-    if (ISO == 2) C14_iso_two_cycles: cover(cv14);
+    C15_release_open_at_drain_then_reset: cover(cv15);
+    C16_one_cycle_request_in_release:     cover(cv16);
   end
 `else
   // COVER_AS_ASSERT (for engines without cover, e.g. abc bmc3): -DCOVER_ONLY=n turns cover Cn into
@@ -516,7 +515,8 @@ module fv_boundary #(
     if (CSEL == 11) C11_probe_offered_in_iso:       assert(!(cv11 && s_idle));
     if (CSEL == 12) C12_request_dropped_in_quiesce: assert(!cv12);
     if (CSEL == 13 && !KEEP) C13_ack_pending_survives_idle: assert(!cv13);
-    if (CSEL == 14 && ISO == 2) C14_iso_two_cycles: assert(!cv14);
+    if (CSEL == 15) C15_release_open_at_drain_then_reset: assert(!cv15);
+    if (CSEL == 16) C16_one_cycle_request_in_release:     assert(!cv16);
   end
 `endif
 endmodule

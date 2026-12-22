@@ -1,18 +1,14 @@
 #!/bin/bash
-# Formal proof of TLQuiesceGate + TLResetIsolation + CoreResetCtrl (v6, models one-to-one with CoreReset.scala).
-# Configurations (CoreResetKeepL1, isoCycles):
-#   f   FULL  (CoreResetKeepL1 = false, default)   isoCycles = 1
-#   k   KEEP  (CFG_KEEP)                           isoCycles = 1
-#   f2  FULL, isoCycles = 2 (ISO2)                 k2  KEEP, isoCycles = 2 (CFG_KEEP ISO2)
-# and the mode `adapters`: fv_adapters.sv (the isolation of the three adapters alone, free control inputs).
-#   ./run_formal.sh [f|k|f2|k2|adapters ...]     (default: f k)
-# `f` runs f and then f2, `k` runs k and then k2 (the lines of f2 / k2 follow those of f / k; results_formal_f.txt /
-# results_formal_k.txt); an explicit f2 / k2 runs only that one.
+# Formal proof of CoreResetCtrl, the XSTile wiring and the TLQuiesceGate instances (models of ../model/cr_ctl_models.sv).
+# Configurations (CoreResetKeepL1):
+#   f   FULL  (CoreResetKeepL1 = false, default)
+#   k   KEEP  (CFG_KEEP)
+# and the mode `adapters`: fv_adapters.sv (the isolation of the gates alone, free control inputs).
+#   ./run_formal.sh [f|k|adapters ...]     (default: f k)
 # For each of f, k: prove (abc pdr, unbounded) with rstCycles = 100 (the default of CoreResetCtrl) and with 16;
 # with rstCycles = 16 (RST16, shorter traces): covers, and every mutant that applies to the configuration must fail
-# within 60 cycles (bmc); the equivalent mutants (see EQUIV) must pass the unbounded proof.
-# f2, k2: prove with rstCycles = 16, cover C14, mutants CTRL_MUTANT_ISO_SHORT and CTRL_MUTANT_NO_ISO_LEAD.
-# adapters: prove, then 10 mutants (bmc 30, then pdr), none equivalent.
+# within 60 cycles (bmc).
+# adapters: prove, then 11 mutants (bmc 30, then pdr).
 # Engines: prove = abc pdr; mutants (bmc) = abc bmc3 (BMC_ENGINE=smtbmc selects smtbmc + SMT solver instead);
 # a mutant not caught within the depth (60; adapters 30) or MUT_TIMEOUT (300 s) is rerun with abc pdr (prove mode,
 # reported with "(pdr)"). A mutant that abc refutes without naming the assertion is rerun with smtbmc to the depth of
@@ -24,14 +20,14 @@
 # finish) and the covers show that the assumptions are satisfiable.
 # Needs SymbiYosys (sby), yosys, yosys-abc and an SMT solver for yosys-smtbmc: tools from ../scripts/env.sh
 # (OSS_CAD_SUITE or /opt/eda). Solver: SMT_SOLVER (default yices if installed, else boolector, else z3).
-# QUICK=1: only the prove with rstCycles = 16 of f and k (no f2 / k2, no prove 100, covers, mutants, EQUIV); in the
-# `adapters` mode only the prove.
+# QUICK=1: only the prove with rstCycles = 16 of f and k (no prove 100, covers, mutants); in the `adapters` mode
+# only the prove.
 # PROVE_TIMEOUT (default 3600 s): wall-clock limit of every prove; a timeout is an unexpected result (TIMEOUT).
 # Exit code = number of unexpected results.
 # Result lines (parsed by doc/results.py):
-#   design prove rstCycles=16 isoCycles=2 (abc pdr, unbounded): PASS  (12.3 sec)      (isoCycles=1: no such field)
+#   design prove rstCycles=16 (abc pdr, unbounded): PASS  (12.3 sec)
 #   adapters prove (abc pdr, unbounded): PASS  (4.1 sec)
-#   GATE_MUTANT_NO_ISO_B             adapters bmc : FAIL at cycle 3  L1_tlc_isolation
+#   GATE_MUTANT_NO_ISO_B             adapters bmc : FAIL at cycle 3  L1_tlc_isolation_full
 cd "$(dirname "$0")"
 . ../scripts/env.sh
 SMT=${SMT_SOLVER:-$(if command -v yices-smt2 >/dev/null; then echo yices; elif command -v boolector >/dev/null; then echo boolector; else echo z3; fi)}
@@ -69,30 +65,25 @@ proveit() {  # proveit NAME: runs the sby file with the prove timeout, prints th
   if [ $rc = 124 ]; then echo TIMEOUT; else res $1; fi
 }
 ptime() { grep -o "Time = *[0-9.]* sec" $1/logfile.txt 2>/dev/null | tail -1 | sed "s/Time = *//"; }
-cfgdefs() { case $1 in f) echo "";; k) echo "CFG_KEEP";; f2) echo "ISO2";; k2) echo "CFG_KEEP ISO2";; esac; }
-cfgname() { case $1 in f) echo "FULL";; k) echo "KEEP";; f2) echo "FULL iso2";; k2) echo "KEEP iso2";; esac; }
+cfgdefs() { case $1 in f) echo "";; k) echo "CFG_KEEP";; esac; }
+cfgname() { case $1 in f) echo "FULL";; k) echo "KEEP";; esac; }
 mutants() {
-  local common="CTRL_MUTANT_NO_DRAIN CTRL_MUTANT_STALE_QUIET CTRL_MUTANT_NO_L1_IDLE CTRL_MUTANT_NO_ALIVE CTRL_MUTANT_NO_FE_WAIT CTRL_MUTANT_NO_EARLY_QUIET CTRL_MUTANT_NO_EARLY_BLOCK CTRL_MUTANT_LATE_HOLDB CTRL_MUTANT_NO_HOLD_IN_RELEASE CTRL_MUTANT_RESET_EARLY CTRL_MUTANT_ISO_LATE CTRL_MUTANT_ISO_EARLY_DROP CTRL_MUTANT_NO_ISO_LEAD CTRL_MUTANT_NO_REQ_IN_ISO CTRL_MUTANT_LATE_HART_IN_RESET CTRL_MUTANT_BUSY_GAP CTRL_MUTANT_IN_RESET_WIDE GATE_MUTANT_ALWAYS_QUIET GATE_MUTANT_CUT_A GATE_MUTANT_NO_ISO_C GATE_MUTANT_NO_ISO_D GATE_MUTANT_NO_ISO_E ISO_MUTANT_NO_ISO"
+  local ctrl="NO_DRAIN STALE_QUIET NO_L1_IDLE NO_FE_WAIT NO_EARLY_QUIET NO_MISS_WAIT QUIESCE_WAITS_ALL RESET_EARLY ISO_LATE ISO_EARLY_DROP NO_ISO_LEAD RELEASE_REQ_LOST BUSY_GAP"
+  local wire="NO_EARLY_BLOCK LATE_HOLDB BLOCK_DROPPED_IN_ISO LATE_HART_IN_RESET IN_RESET_WIDE"
+  local gate="ALWAYS_QUIET CUT_A NO_HOLDB NO_ISO_A NO_ISO_B NO_ISO_C NO_ISO_D NO_ISO_E"
+  local common="$(printf 'CTRL_MUTANT_%s ' $ctrl $wire)$(printf 'GATE_MUTANT_%s ' $gate)"
   case $1 in
-    f) echo "$common GATE_MUTANT_NO_ACKB GATE_MUTANT_ACK_PARAM CTRL_MUTANT_NOKEEP_HOLDB CTRL_MUTANT_ACK_IN_ISO";;       # 27
-    k) echo "$common GATE_MUTANT_NO_HOLDB CTRL_MUTANT_LATE_FREEZE";;                                                   # 25
-    f2|k2) echo "CTRL_MUTANT_ISO_SHORT CTRL_MUTANT_NO_ISO_LEAD";;
+    f) echo "$common GATE_MUTANT_NO_ACKB GATE_MUTANT_ACK_PARAM GATE_MUTANT_ACK_IN_DRAIN";;   # 29
+    k) echo "$common CTRL_MUTANT_LATE_FREEZE";;                                              # 27
   esac
 }
-adapter_mutants="GATE_MUTANT_NO_ISO_A GATE_MUTANT_NO_ISO_B GATE_MUTANT_NO_ISO_C GATE_MUTANT_NO_ISO_D GATE_MUTANT_NO_ISO_E GATE_MUTANT_ALWAYS_QUIET GATE_MUTANT_CUT_A GATE_MUTANT_ACK_PARAM ISO_MUTANT_NO_ISO ISO_MUTANT_ALWAYS_QUIET"
-covers() {  # covers CFG: the covers of the configuration (C3 KEEP only; C7, C13 FULL only; C14 iso2 only)
+adapter_mutants="$(printf 'GATE_MUTANT_%s ' NO_ISO_A NO_ISO_B NO_ISO_C NO_ISO_D NO_ISO_E NO_HOLDB ALWAYS_QUIET CUT_A ACK_PARAM NO_ACKB ACK_IN_DRAIN)"
+covers() {  # covers CFG: the covers of the configuration (C3 KEEP only; C7, C13 FULL only)
   case $1 in
-    f) echo "1 2 4 5 6 7 8 9 10 11 12 13";;
-    k) echo "1 2 3 4 5 6 8 9 10 11 12";;
-    f2|k2) echo "14";;
+    f) echo "1 2 4 5 6 7 8 9 10 11 12 13 15 16";;
+    k) echo "1 2 3 4 5 6 8 9 10 11 12 15 16";;
   esac
 }
-# equivalent mutants: channel A is also closed by the gate's block (high from sDrain on, and the drain leaves A at
-# a message boundary); TLResetIsolation.quiet duplicates the counter of the client-side gate (only the core's own
-# MMIO reaches the ICache control registers). Both are kept in the design as explicit masks. (GATE_MUTANT_NO_ISO_B
-# is equivalent here too, by P17, but it is run only in the adapters mode, where it must fail: user decision, not
-# added to this frozen list.)
-EQUIV="GATE_MUTANT_NO_ISO_A ISO_MUTANT_ALWAYS_QUIET"
 fails=0
 
 # mutant_run NAME_PREFIX DEFINES MUTANT DEPTH WHICH: bmc (depth) then pdr; prints one result line, counts unexpected
@@ -127,16 +118,14 @@ run_cfg() {  # run_cfg CFG
   local c=$1 D R RD D16 n k m r cov ok f
   D=$(cfgdefs $c)
   echo "=== configuration $c: $(cfgname $c)${D:+ (-D $D)}"
-  case $c in f2|k2) local rsts="16";; *) local rsts=$([ -n "$QUICK" ] && echo 16 || echo 100 16);; esac
-  for R in $rsts; do
+  for R in $([ -n "$QUICK" ] && echo 16 || echo 100 16); do
     RD=$D; [ $R = 16 ] && RD="$D RST16"
     mk ${c}_prove$R "$RD" prove; r=$(proveit ${c}_prove$R)
-    case $c in f2|k2) local isof=" isoCycles=2";; *) local isof="";; esac
-    echo "design prove rstCycles=$R$isof (abc pdr, unbounded): $r  ($(ptime ${c}_prove$R))"; [ "$r" = PASS ] || fails=$((fails+1))
+    echo "design prove rstCycles=$R (abc pdr, unbounded): $r  ($(ptime ${c}_prove$R))"; [ "$r" = PASS ] || fails=$((fails+1))
   done
   D16="$D RST16"
   [ -n "$QUICK" ] && return
-  [ "$c" = f ] || [ "$c" = k ] && echo "design      bmc: not run (the unbounded proofs with abc pdr cover every depth; the assumptions are shown satisfiable by the covers reached)"
+  echo "design      bmc: not run (the unbounded proofs with abc pdr cover every depth; the assumptions are shown satisfiable by the covers reached)"
   if [ "${COVER_ENGINE:-assert}" = assert ]; then
     # covers as assertions (abc pdr): FAIL = the cover is reached
     cov=""; ok=1
@@ -153,19 +142,12 @@ run_cfg() {  # run_cfg CFG
     echo "design      cover : $r ($(echo "$cov" | grep -c step) reached: $(echo "$cov" | tr '\n' ',' ))"; [ "$r" = PASS ] || fails=$((fails+1))
   fi
   for m in $(mutants $c); do mutant_run $c "$D16" $m 60 ""; done
-  case $c in f2|k2) return;; esac
-  for m in $EQUIV; do
-    n=${c}_eq_$(echo $m | tr 'A-Z' 'a-z')
-    mk $n "$D $m" prove; r=$(proveit $n)
-    printf "%-32s prove: %s (equivalent mutant, expected PASS)\n" "$m" "$r"
-    [ "$r" = PASS ] || fails=$((fails+1))
-  done
 }
 
 run_adapters() {
   local r m n f0=$fails
   TOP=fv_adapters
-  echo "=== adapters: fv_adapters (isolation of the three adapters, free control inputs)"
+  echo "=== adapters: fv_adapters (isolation of the gates, free control inputs)"
   mk adapters_prove "" prove; r=$(proveit adapters_prove)
   echo "adapters prove (abc pdr, unbounded): $r  ($(ptime adapters_prove))"; [ "$r" = PASS ] || fails=$((fails+1))
   if [ -z "$QUICK" ]; then
@@ -180,9 +162,8 @@ mode_adapters=0; ran_cfg=0
 for c in $CFGS; do
   case $c in
     adapters) mode_adapters=1;;
-    f|k) ran_cfg=1; run_cfg $c; [ -z "$QUICK" ] && case " $CFGS " in *" ${c}2 "*) ;; *) run_cfg ${c}2;; esac;;
-    f2|k2) ran_cfg=1; run_cfg $c;;
-    *) echo "unknown configuration $c (f k f2 k2 adapters)"; fails=$((fails+1));;
+    f|k) ran_cfg=1; run_cfg $c;;
+    *) echo "unknown configuration $c (f k adapters)"; fails=$((fails+1));;
   esac
 done
 [ $mode_adapters = 1 ] && run_adapters
