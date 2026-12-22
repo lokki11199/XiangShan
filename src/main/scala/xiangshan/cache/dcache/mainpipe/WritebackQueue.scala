@@ -322,7 +322,7 @@ class WritebackQueue(edge: TLEdgeOut)(implicit p: Parameters) extends DCacheModu
     // 5 miss_req to check: 3*LoadPipe + 1*MainPipe + 1*missReqArb_out
     val miss_req_conflict_check = Vec(LoadPipelineWidth + 2, Flipped(Valid(UInt())))
     val block_miss_req = Vec(LoadPipelineWidth + 2, Output(Bool()))
-    // no Release / ProbeAck in progress: every voluntary Release got its ReleaseAck (DCacheQuiesceUnit)
+    // no Release and no ProbeAck in progress (core-only reset)
     val empty = Option.when(coreResetEnabled)(Output(Bool()))
   })
 
@@ -388,7 +388,6 @@ class WritebackQueue(edge: TLEdgeOut)(implicit p: Parameters) extends DCacheModu
   }
 
   io.empty.foreach(_ := !Cat(entries.map(_.io.block_addr.valid)).orR)
-
   TLArbiter.robin(edge, io.mem_release, entries.map(_.io.mem_release):_*)
 
   // sanity check

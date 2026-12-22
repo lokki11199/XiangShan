@@ -164,10 +164,8 @@ trait HasCoreLowPowerImp[+L <: HasXSTile] { this: BaseXSSocImp with HasXSTileCHI
       val debugIntr = withClockAndReset(clock, cpuReset_sync) {AsyncResetSynchronizerShiftReg(debug.head(0), 3, 0)}
       val msi_info_vld = withClockAndReset(clock, cpuReset_sync) {AsyncResetSynchronizerShiftReg(core_with_l2.module.io.msiInfo.valid, 3, 0)}
       val intSrc = Cat(msip, mtip, meip, seip, nmi_31, nmi_43, debugIntr, msi_info_vld)
-      // A core-only reset needs the Core+L2 clock (the drain runs on it, the reset is counted on it, and with
-      // FULL the gate in front of L1D answers Probes while the core is in reset): a request wakes the gated
-      // clock like a flit and keeps it from being gated again until the sequence is over. One synchroniser
-      // per source, the requests are combined after them.
+      // the sequence runs on the Core+L2 clock: a request wakes it like a flit, busy keeps it running (the request
+      // may drop while isWFI is still 1 in its synchroniser). One synchroniser per source
       val coreResetWake = Option.when(socParams.EnableCoreReset) {
         withClockAndReset(clock, cpuReset_sync) {
           Seq(tileio.debug_reset.get, tileio.hartResetReq, tileio.core_reset_req.get, core.io.core_reset_busy.get)
@@ -259,7 +257,7 @@ trait HasXSTileImp[+L <: HasXSTile] { this: BaseXSSocImp with HasAsyncClockImp =
     val riscv_rst_vec = Input(UInt(socParams.soc.PAddrBits.W))
     val riscv_rst_mtvec = Option.when(socParams.tiles.head.enableResetMtvec)(Input(UInt(socParams.soc.PAddrBits.W)))
     val nodeID = Input(UInt(socParams.soc.NodeIDWidthList(socParams.issue).W))
-    // reset of XSCore alone, L2 and CHI keep running (see XSTileWrap, CoreReset.scala)
+    // reset of XSCore alone (see XSTileWrap)
     val debug_reset = Option.when(socParams.EnableCoreReset)(Input(Bool()))
     val core_reset_req = Option.when(socParams.EnableCoreReset)(Input(Bool()))
     val core_reset_busy = Option.when(socParams.EnableCoreReset)(Output(Bool()))

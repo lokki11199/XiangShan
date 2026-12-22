@@ -89,6 +89,7 @@ class XSTop()(implicit p: Parameters) extends BaseXSSoc()
 {
   private val useExternalLLC = p(UseExternalLLCKey)
   require(!useExternalLLC || enableCHI, "External LLC requires CHI")
+  require(!EnableCoreReset, "EnableCoreReset is supported by XSNoCTop only")
 
   val nocMisc = if (enableCHI) Some(LazyModule(new MemMisc())) else None
   val socMisc = if (!enableCHI) Some(LazyModule(new SoCMisc())) else None
@@ -492,10 +493,6 @@ class XSTop()(implicit p: Parameters) extends BaseXSSoc()
       core.module.io.dft_reset.foreach(dontTouch(_) := DontCare)
       core.module.io.reset_vector := io.riscv_rst_vec(i)
       core.module.io.reset_mtvec.foreach(_ := io.riscv_rst_mtvec.get(i))
-      // reset of XSCore alone (EnableCoreReset) is not brought out of XSTop
-      core.module.io.debug_reset.foreach(_ := false.B)
-      core.module.io.hart_reset.foreach(_ := false.B)
-      core.module.io.core_reset_req.foreach(_ := false.B)
       core.module.io.lcrdy.foreach { lcrdy =>
         lcrdy.req.rdy := true.B
         lcrdy.dat.rdy := true.B

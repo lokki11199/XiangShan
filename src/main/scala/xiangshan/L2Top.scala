@@ -107,6 +107,10 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
   val nmi_int_node = IntIdentityNode()
   val beu_local_int_source = IntSourceNode(IntSourcePortSimple())
   val beu_local_int_source_buffer = IntBuffer()
+  // the bus error unit is reset with XSCore (EnableCoreReset), its interrupt to the PLIC is masked meanwhile
+  val beu_int_gate = Option.when(EnableCoreReset)(IntAdapterNode())
+  beu_int_gate.foreach(_ := beu.intNode)
+  val beu_int_node: IntOutwardNode = beu_int_gate.getOrElse(beu.intNode)
 
   println(s"enableCHI: ${enableCHI}")
   val l2cache = if (enableL2) {
@@ -247,6 +251,10 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
       val dft_reset = Option.when(hasMbist)(Input(new DFTResetSignals()))
       val dft_out = Option.when(hasDFT)(Output(new SramBroadcastBundle))
       val dft_reset_out = Option.when(hasMbist)(Output(new DFTResetSignals()))
+      val beu_ctl = Option.when(EnableCoreReset)(new Bundle {
+        val reset = Input(AsyncReset())
+        val mask  = Input(Bool())
+      })
       // val reset_core = IO(Output(Reset()))
     })
     io.dft_out.zip(io.dft).foreach({ case(a, b) => a := b })
@@ -263,6 +271,15 @@ class L2TopInlined()(implicit p: Parameters) extends LazyModule
     beu.module.io.errors.icache := io.beu_errors.icache
     beu.module.io.errors.dcache := io.beu_errors.dcache
     beu.module.io.errors.uncache := io.beu_errors.uncache
+    io.beu_ctl.foreach { c =>
+      beu.module.reset := c.reset
+      when (c.mask) { beu_int_out(0) := false.B }     // NMI of the core
+      val gate = beu_int_gate.get
+      (gate.in zip gate.out).foreach { case ((i, _), (o, _)) =>
+        o := i
+        when (c.mask) { o.foreach(_ := false.B) }
+      }
+    }
     resetDelayN.io.in := io.reset_vector.fromTile
     io.reset_vector.toCore := resetDelayN.io.out
     io.hartId.toCore := io.hartId.fromTile

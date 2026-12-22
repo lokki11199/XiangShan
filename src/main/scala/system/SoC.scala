@@ -144,10 +144,9 @@ case class SoCParameters
   EnablePowerDown: Boolean = false,
   // Reset of XSCore (core + L1) alone, L2 and the CHI port keep running (see xiangshan/CoreReset.scala)
   EnableCoreReset: Boolean = false,
-  // false: L1D is reset with the core and is empty afterwards (dirty lines are lost); a Probe offered while
-  //        the core is in reset is answered by the gate in front of L1D (ProbeAck NtoN)
-  // true : L1D keeps its lines: meta, error flags and tags are in the tile reset domain; they and the data
-  //        SRAMs are not accessed while the core is isolated; a Probe offered meanwhile waits in L2
+  // false: L1D is reset with the core. Dirty lines are lost, and in rare cases so is a write of another hart
+  //        to a line this core was overwriting (core-reset/DESIGN.md 7.2). Probes are answered NtoN meanwhile
+  // true : L1D keeps its lines, Probes wait in L2 while the core is in reset
   CoreResetKeepL1: Boolean = false
 ){
   require(
@@ -230,6 +229,7 @@ trait HasSoCParameter {
   require((cvm.HasMEMencryption && (cvm.KeyIDBits > 0)) || (!cvm.HasMEMencryption),
     "HasMEMencryption must set with KeyIDBits > 0")
   require((cvm.KeyIDBits == 0) || tiles.head.HasBitmapCheck, "KeyIDBits > 0 must set with HasBitmapCheck")
+  require(EnableCoreReset || !CoreResetKeepL1, "CoreResetKeepL1 has no effect without EnableCoreReset")
 }
 
 trait HasPeripheralRanges {

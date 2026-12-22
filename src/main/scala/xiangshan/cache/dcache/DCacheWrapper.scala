@@ -92,11 +92,8 @@ trait HasDCacheParameters extends HasL1CacheParameters with HasL1PrefetchSourceP
   val cfg = cacheParams
 
   def blockProbeAfterGrantCycles = 8 // give the processor some time to issue a request after a grant
-
-  // reset of XSCore alone (see xiangshan/CoreReset.scala); the names differ from HasSoCParameter on purpose,
-  // this trait is mixed into many classes outside the DCache
+  // not named EnableCoreReset: this trait is mixed into classes that also have HasSoCParameter
   def coreResetEnabled = p(SoCParamsKey).EnableCoreReset
-  def coreResetKeepL1 = coreResetEnabled && p(SoCParamsKey).CoreResetKeepL1
 
   def nSourceType = 10
   def sourceTypeWidth = log2Up(nSourceType)
@@ -857,10 +854,7 @@ class DCacheIO(implicit p: Parameters) extends DCacheBundle {
   val cmoOpResp = DecoupledIO(new CMOResp)
   val l1Miss = Output(Bool())
   val wfi = Flipped(new WfiReqBundle)
-  // drain before a reset of XSCore alone (see DCacheQuiesceUnit)
-  val quiesce = Option.when(coreResetEnabled)(Flipped(new L1QuiesceIO))
-  // CoreResetKeepL1: tile reset for the arrays that survive a reset of XSCore alone (meta, error flags, tags)
-  val keepReset = Option.when(coreResetKeepL1)(Input(AsyncReset()))
+  val l1_reset = Option.when(coreResetEnabled)(Flipped(new L1ResetIO(p(SoCParamsKey).CoreResetKeepL1)))
 }
 
 private object ArbiterCtrl {
@@ -1056,9 +1050,6 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
   val missQueue    = Module(new MissQueue(edge, MissReqPortCount))
   val probeQueue   = Module(new ProbeQueue(edge))
   val wb           = Module(new WritebackQueue(edge))
-  // reset of XSCore alone: while the unit is active no store, atomic, CMO or new miss enters the DCache
-  val quiesceUnit  = Option.when(coreResetEnabled)(Module(new DCacheQuiesceUnit))
-  val quiesceBlock = quiesceUnit.map(_.io.block)
 
   missQueue.io.lqEmpty := io.lqEmpty
   missQueue.io.hartId := io.hartId
@@ -1073,16 +1064,6 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
   mainPipe.io.sms_agt_evict_req <> io.sms_agt_evict_req
   io.memSetPattenDetected := missQueue.io.memSetPattenDetected
   io.wfi <> missQueue.io.wfi
-  // a WFI request holds unsent Acquires in the miss queue, the drain would never end
-  quiesceBlock.foreach { b => when (b) { missQueue.io.wfi.wfiReq := false.B } }
-
-  quiesceUnit.foreach { u =>
-    u.io.quiesce <> io.quiesce.get
-    u.io.mq_empty  := missQueue.io.empty.get
-    u.io.wbq_empty := wb.io.empty.get
-    u.io.mp_empty  := !mainPipe.io.busy.get
-    u.io.pq_empty  := probeQueue.io.empty.get
-  }
 
   // l1 dcache controller
   outer.cacheCtrlOpt.foreach {
@@ -1361,38 +1342,6 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
     ldu(i).io.bank_conflict_slow := bankedDataArray.io.bank_conflict_slow(i)
   })
 
-  // CoreResetKeepL1: L1D keeps its lines across a reset of XSCore alone.
-  // meta, error flags and tags are on the tile reset (the tag array has an initialisation counter that would
-  // write zeros into every set on a core reset). The data SRAMs have no reset and stay on the core reset.
-  // While XSCore is isolated (freeze, a register of the tile reset domain) none of the arrays gets an access
-  // from the control logic of the core reset domain, whose outputs change asynchronously when the reset is
-  // asserted: no write of any array, no read of the tag and data SRAMs (their enable and address must not
-  // move while their contents have to survive), no read request into meta / error (their response registers
-  // are on the tile reset and must not capture an index from the core). This block must stay after every
-  // connection of these ports above, the last connection wins.
-  io.keepReset.foreach { r =>
-    metaArray.reset := r
-    errorArray.reset := r
-    tagArray.reset := r
-    when (io.quiesce.get.freeze) {
-      metaArray.io.write.foreach(_.valid := false.B)
-      metaArray.io.read.foreach(_.valid := false.B)
-      errorArray.io.write.foreach(_.valid := false.B)
-      errorArray.io.read.foreach(_.valid := false.B)
-      tagArray.io.write.valid := false.B
-      tagArray.io.read.foreach(_.valid := false.B)
-      bankedDataArray.io.write.valid := false.B
-      bankedDataArray.io.write_dup.foreach(_.valid := false.B)
-      bankedDataArray.io.read.foreach(_.valid := false.B)
-      bankedDataArray.io.readline.valid := false.B
-    }
-    // nothing should even try to write then: the DCache is drained, channel A is closed and Probes are held
-    // (the write valids as the control logic drives them, before the freeze clamp)
-    assert(!(io.quiesce.get.freeze && (tag_write_arb.io.out.valid || dataWriteArb.io.out.valid ||
-        mainPipe.io.meta_write.valid || mainPipe.io.error_flag_write.valid)),
-      "DCache: L1D array write while XSCore is isolated")
-  }
-
   (0 until LoadPipelineWidth).map(i => {
     when(bus.d.bits.opcode === TLMessages.GrantData) {
       io.lsu.forward_D(i).apply(bus.d, edge)
@@ -1586,16 +1535,6 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
   missReqArb.io.out <> missQueue.io.req
   missReadyGen.io.queryMQ <> missQueue.io.queryMQ
   io.cmoOpReq <> missQueue.io.cmo_req
-  // drain: no new miss (load / store / prefetch / AMO) and no CMO is accepted, the requesters replay
-  quiesceBlock.foreach { b =>
-    when (b) {
-      missQueue.io.req.valid := false.B
-      missReqArb.io.out.ready := false.B
-      missReadyGen.io.queryMQ.foreach(_.ready := false.B)
-      missQueue.io.cmo_req.valid := false.B
-      io.cmoOpReq.ready := false.B
-    }
-  }
   io.cmoOpResp <> missQueue.io.cmo_resp
 
   XSPerfAccumulate("miss_queue_fire", PopCount(VecInit(missReqArb.io.in.map(_.fire))) >= 1.U)
@@ -1648,27 +1587,12 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
   // block the req in main pipe
   probeQueue.io.pipe_req <> mainPipe.io.probe_req
   io.lsu.store.req <> mainPipe.io.store_req
-  // drain: stores wait in the sbuffer; a store writes data and meta in MainPipe s3 and a store miss may start an
-  // eviction, none may be in MainPipe when the core reset hits it
-  quiesceBlock.foreach { b =>
-    when (b) {
-      mainPipe.io.store_req.valid := false.B
-      io.lsu.store.req.ready := false.B
-    }
-  }
 
   io.lsu.store.replay_resp.valid := RegNext(mainPipe.io.store_replay_resp.valid)
   io.lsu.store.replay_resp.bits := RegEnable(mainPipe.io.store_replay_resp.bits, mainPipe.io.store_replay_resp.valid)
   io.lsu.store.main_pipe_hit_resp := mainPipe.io.store_hit_resp
 
   mainPipe.io.atomic_req <> io.lsu.atomics.req
-  // drain: atomics (AMO, LR/SC) wait as well
-  quiesceBlock.foreach { b =>
-    when (b) {
-      mainPipe.io.atomic_req.valid := false.B
-      io.lsu.atomics.req.ready := false.B
-    }
-  }
 
   mainPipe.io.invalid_resv_set := RegNext(
     wb.io.req.fire &&
@@ -1689,11 +1613,6 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
   // wb
   // add a queue between MainPipe and WritebackUnit to reduce MainPipe stalls due to WritebackUnit busy
   wb.io.req <> mainPipe.io.wb
-  io.quiesce.foreach { q =>
-    // after the drain no voluntary Release may start: the reset point must find the WritebackQueue idle
-    assert(!(q.done && wb.io.req.fire && wb.io.req.bits.voluntary),
-      "DCache: Release started after the drain reported done")
-  }
   bus.c     <> wb.io.mem_release
   // wb.io.release_wakeup := refillPipe.io.release_wakeup
   // wb.io.release_update := mainPipe.io.release_update
@@ -1793,6 +1712,53 @@ class DCacheImp(outer: DCache) extends LazyModuleImp(outer) with HasDCacheParame
   }
   val touchSets = replAccessReqs.map(_.bits.set)
   replacer.access(touchSets, touchWays)
+
+  //----------------------------------------
+  // core-only reset (see xiangshan/CoreReset.scala). Must stay after every connection of the ports below: the
+  // last connection wins
+  io.l1_reset.foreach { r =>
+    r.missIdle := missQueue.io.empty.get
+    r.idle := missQueue.io.empty.get && wb.io.empty.get && !mainPipe.io.busy.get
+
+    when (r.block) {
+      missQueue.io.wfi.wfiReq := false.B      // a WFI request holds unsent Acquires, the drain would never end
+      missQueue.io.req.valid := false.B
+      missReqArb.io.out.ready := false.B
+      missReadyGen.io.queryMQ.foreach(_.ready := false.B)
+      missQueue.io.cmo_req.valid := false.B
+      io.cmoOpReq.ready := false.B
+      mainPipe.io.store_req.valid := false.B
+      io.lsu.store.req.ready := false.B
+      mainPipe.io.atomic_req.valid := false.B
+      io.lsu.atomics.req.ready := false.B
+    }
+
+    r.keep.foreach { k =>
+      // the tag array clears itself after its reset; the data SRAMs have no reset and stay as they are
+      metaArray.reset := k.reset
+      errorArray.reset := k.reset
+      tagArray.reset := k.reset
+      // the core reset changes enables and addresses asynchronously, the contents must survive that
+      when (k.freeze) {
+        metaArray.io.write.foreach(_.valid := false.B)
+        metaArray.io.read.foreach(_.valid := false.B)
+        errorArray.io.write.foreach(_.valid := false.B)
+        errorArray.io.read.foreach(_.valid := false.B)
+        tagArray.io.write.valid := false.B
+        tagArray.io.read.foreach(_.valid := false.B)
+        bankedDataArray.io.write.valid := false.B
+        bankedDataArray.io.write_dup.foreach(_.valid := false.B)
+        bankedDataArray.io.read.foreach(_.valid := false.B)
+        bankedDataArray.io.readline.valid := false.B
+      }
+      // on the tile reset, so that it is checked during the core reset too
+      withReset(k.reset) {
+        assert(!(k.freeze && (tag_write_arb.io.out.valid || dataWriteArb.io.out.valid ||
+          mainPipe.io.meta_write.valid || mainPipe.io.error_flag_write.valid)),
+          "DCache: L1D array write while XSCore is isolated")
+      }
+    }
+  }
 
   //----------------------------------------
   // assertions
