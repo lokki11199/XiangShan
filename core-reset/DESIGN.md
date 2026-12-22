@@ -86,7 +86,7 @@ class CoreResetCtrl(rstCycles: Int = 100) extends Module {
     }
     is (sQuiesce) {
       // B stays open until no request of the core is outstanding on A: L2 may need a Probe of L1D to answer it.
-      // Neither condition depends on Probes, so a stream of snoops cannot hold the sequence here.
+      // Neither condition waits for Probes to end; a refill can only be delayed by them (MainPipe arbitration).
       when (missIdle && io.earlyQuiet) { state := sDrain }
     }
     is (sDrain) {
@@ -532,7 +532,7 @@ import freechips.rocketchip.tilelink.TLMessages._
 *   KEEP (CoreResetKeepL1)  : L1D keeps its lines: meta, error flags and tags are on the tile reset, no array is
 *                             accessed while the core is isolated (freeze); Probes wait in L2 meanwhile.
 *
-* Sequence (CoreResetCtrl), started by a level request that is never cancelled and never lost:
+* Sequence (CoreResetCtrl), started by a level request, held until busy; once seen it is never cancelled:
 *   sQuiesce  the non-coherent agents are closed, the DCache takes no new miss; wait for the outstanding ones
 *   sDrain    channels A and B of L1D are closed; wait until every gate and the DCache are empty
 *   sIso      one cycle: everything is isolated, the core is not yet in reset
@@ -704,10 +704,10 @@ MemBlock не меняется.
   }
   // a gate on every TileLink edge of XSCore; without EnableCoreReset the edge is upstream's
   val coreGates = scala.collection.mutable.ListBuffer[TLQuiesceGate]()
-  private def gated(name: String, early: Boolean)(source: TLOutwardNode): TLOutwardNode =
+  private def gated(name: String, early: Boolean, answerProbes: Boolean = false)(source: TLOutwardNode): TLOutwardNode =
     if (!EnableCoreReset) source
     else {
-      val gate = LazyModule(new TLQuiesceGate(name, early, answerProbes = name == "l1d" && !CoreResetKeepL1))
+      val gate = LazyModule(new TLQuiesceGate(name, early, answerProbes))
         .suggestName(s"gate_$name")
       coreGates += gate
       gate.node := source
@@ -726,7 +726,7 @@ MemBlock не меняется.
 
 ```scala
   coreParams.dcacheParametersOpt.map { _ =>
-    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := gated("l1d", early = false)(
+    l2top.inner.misc_l2_pmu := l2top.inner.l1d_logger := gated("l1d", early = false, answerProbes = !CoreResetKeepL1)(
       memBlock.dcache_port := memBlock.l1d_to_l2_buffer.node := memBlock.dcache.clientNode)
   }
 
@@ -752,8 +752,9 @@ MemBlock не меняется.
 **Порты** `XSTileImp.io`, после стр. 126 `val l2_flush_done = ...`:
 
 ```scala
-      // reset of XSCore alone. Requests: asynchronous levels from flip-flops, held until core_reset_busy; never
-      // cancelled. debug_reset: ndmreset, hart_reset: hartreset of this hart, core_reset_req: the cluster
+      // reset of XSCore alone. Requests: asynchronous levels from flip-flops, held until core_reset_busy
+      // and for at least 16 tile cycles; once seen a request is never cancelled.
+      // debug_reset: ndmreset, hart_reset: hartreset of this hart, core_reset_req: the cluster
       val debug_reset = Option.when(EnableCoreReset) (Input(Bool()))
       val hart_reset = Option.when(EnableCoreReset) (Input(Bool()))
       val core_reset_req = Option.when(EnableCoreReset) (Input(Bool()))
@@ -1109,8 +1110,8 @@ DiffTest / `XSPerf` — только симуляция.
   последовательность стоит в sQuiesce / sDrain с `busy` = 1 и `core_in_reset` = 0. Гейты при этом закрывают выборку
   команд, в том числе из debug ROM, а Debug Module видит харт в сбросе — подключиться отладчиком нельзя. Помогает
   только сброс тайла. Сторожевой таймер — на кластере.
-- **Протокол запроса.** Уровень; держать до `core_reset_busy` = 1 (если `busy` не используется — не меньше 16
-  тактов тайла). Ядро стартует после снятия запроса, когда `busy` упадёт.
+- **Протокол запроса.** Уровень; держать до `core_reset_busy` = 1 и в любом случае не меньше 16 тактов тайла: `busy` мог
+  подняться от другого источника, пока этот запрос ещё в синхронизаторе. Ядро стартует после снятия запроса, когда `busy` упадёт.
 - **Короткий запрос при остановленном такте теряется.** Синхронизаторы тайла стоят на такте тайла; при
   `WFIClockGate` XSNoCTop будит его своими синхронизаторами на свободном такте, на это нужно время. Отсюда правило
   «держать до `busy`». Интегратор XSTile / XSTileWrap без XSNoCTop обязан сам разбудить такт по запросу и держать его
@@ -1123,8 +1124,9 @@ DiffTest / `XSPerf` — только симуляция.
   `XSTileWrap.scala:52`): `mtimecmp` и `msip` прежние, прерывание может ждать сразу после старта (пока `mie` = 0, оно не
   берётся). PLIC: незавершённый claim остаётся за хартом, нужен complete. Конфигурация PLIC, IOPMP и устройств —
   прежняя.
-- **BEU сбрасывается с ядром.** `cause`, `value`, `accrued` и разрешения прерываний теряются: причину ошибки после
-  сброса прочитать нельзя. Ошибки ECC от L2, пришедшие, пока BEU в сбросе, и ошибки L1 за время опустошения не
+- **BEU сбрасывается с ядром.** `cause`, `accrued` и разрешения прерываний возвращаются к значениям сброса: причину
+  ошибки после сброса прочитать нельзя. У регистра `value` (адрес ошибки) сброса нет и в upstream: в нём остаётся старый
+  адрес, при `cause` = 0 он ничего не значит. Ошибки ECC от L2, пришедшие, пока BEU в сбросе, и ошибки L1 за время опустошения не
   записываются.
 - **MMIO.** Запросы некогерентных агентов, не прошедшие гейт до начала последовательности, теряются, включая
   закоммиченный MMIO store в ожидании гейта. Начатые завершаются.
@@ -1195,7 +1197,7 @@ S18, K4 — блокировка от `busy`; T1–T3 — маски боков�
 | Функция | Проверка | Мутант |
 |---|---|---|
 | запрос в sRelease не теряется | импульс `req` в один такт в каждом такте sRelease → новый сброс ≥ `rstCycles` | `RELEASE_REQ_LOST` |
-| sQuiesce не зависит от Probe | непрерывный поток SnpOnce; граница времени sQuiesce | `QUIESCE_WAITS_ALL` (выход по `idle`) |
+| sQuiesce не зависит от Probe | непрерывный поток SnpOnce; граница времени sQuiesce (Probe может задержать refill в арбитре MainPipe, но не остановить) | `QUIESCE_WAITS_ALL` (выход по `idle`) |
 | инвариант «B закрыт ⇒ запросов A ядра нет» | на входе в sDrain нет открытых Acquire / Get | `NO_MQ_WAIT`, `NO_EARLY_QUIET` |
 | `missIdle` под блокировкой не падает | assert 2.1; RTL-тест DCache | `_NO_BLOCK` |
 | Release завершается при удержанном Probe | Release в sDrain и Probe к той же строке, к тому же набору, при полных MSHR | — (направленный, RTL CoupledL2 желателен) |
