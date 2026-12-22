@@ -7,6 +7,7 @@
 #   scenario 5 (in-flight triggers), seeds 21..70      50 runs
 #   scenarios 6 (directed Probes), 7 (long debug holds), 8 (sequences in a row), 9 (request dropped in every state),
 #   10 (stream of Probes), seeds 11..35               125 runs
+# SOAK_OUT=dir: where the log goes (default: verification/).
 # = 565 runs; the last line: soak <cfg> pass=N fail=N. JOBS=n simulations in parallel (default 3); the log does
 # not depend on it. The blocks of the runs are collected in a new directory build/soak_<cfg>.XXXXXX (not removed).
 # Do not start it while another process builds the same configuration (regress.sh builds mutants only).
@@ -15,7 +16,7 @@ cd "$(dirname "$0")/.."
 N=${1:-FULL}; C=$N; [ "$N" = FULL ] && C=""
 build "$C" || { echo "soak $N: build failed"; exit 1; }
 B=build/obj${C:+_$C}/Vcr_tb
-LOG=results_soak_$N.log
+LOG=${SOAK_OUT:-.}/results_soak_$N.log
 TMP=$(mktemp -d build/soak_$N.XXXXXX) || exit 1
 I=0; P=0; F=0; FILES=()
 one() {  # FILE SCEN SEED [PLUSARGS]: log block; FILE.st = pass | fail

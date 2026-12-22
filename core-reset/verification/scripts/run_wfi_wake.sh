@@ -50,6 +50,7 @@ EOF
 
 remove_copy() {
   local sm
+  [ -e "$COPY" ] || return 0
   # the links first: nothing of the main tree may be reachable from the directory that is removed
   for sm in $(submodules); do [ -L "${COPY:?}/${sm:?}" ] && rm -f "${COPY:?}/${sm:?}"; done
   git -C "$ROOT" worktree remove --force "${COPY:?}"
@@ -57,6 +58,8 @@ remove_copy() {
 
 elab() {
   local n rc
+  # a copy made by this run is removed whatever happens (failure, interrupt)
+  [ -e "$COPY" ] || trap remove_copy EXIT
   make_copy || { echo "elab: cannot make the copy $COPY"; return 1; }
   n=$(git -C "$COPY" diff --numstat -- src | awk '{a+=$1; d+=$2; f+=1} END {print f" "a" "d}')
   [ "$n" = "1 2 2" ] || { echo "elab: the copy differs from HEAD in '$n' (files, +, -), expected 1 2 2"; return 1; }
@@ -118,7 +121,9 @@ one() {  # one CASE [MUTANT]: prints the result line; return 0 = as expected
   else
     local out rc=0
     if [ "$res" = "RESULT: PASS" ] && [ -z "$bad" ]; then out="RESULT: PASS (NOT CAUGHT)"; rc=1
-    else out="$res (CAUGHT)"; fi
+    # only a check of the bench on the design counts: no RESULT line or the watchdog of the bench is not a catch
+    elif echo "$res" | grep -qE '^RESULT: FAIL W[0-9]'; then out="$res (CAUGHT)"
+    else out="$res (NOT CAUGHT: the bench did not reach its check)"; rc=1; fi
     echo "$tag : $out"
     return $rc
   fi

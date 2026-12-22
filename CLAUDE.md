@@ -48,42 +48,23 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 | 22.12.2026 | слияние свежей kunminghu-v2 (f2145ad, 89 коммитов, CoupledL2 88c39b9); изменённые строки патча прежние. Проверки на 7b16188 повторить на новой базе | a8deb921a; `xiangshan.compile` на новой базе — без ошибок |
 | 22.12.2026 | BEU убран из сброса ядра, N1–N4 в `src/` (13 файлов, +479/−13); DESIGN ред. 4 и TESTPLAN ред. 3 под f2145ad: изменения upstream допущений не ломают | 1246b804f, следующий |
 | 22.12.2026 | на базе f2145ad: формально f 29/29, k 27/27, adapters 11/11; эквивалентность 4/4; `cl2_release` 24/24, мутант 4/4; WFI на копии PASS; регрессия 190/190, наивный 6/6, мутанты 313/313 (S1 усилена: DCache пуста уже в такте решения); soak 565 × 2. Осталось: RTL DCache, neg_elab, полные сборки, тайл, BEU, I1 / I2 (эталон ждёт разрешения), PDF, пакет | ac348673f, 327fb850f, следующий |
+| 22.12.2026 | на базе f2145ad: XSNoCTop off / full / keep собраны, структура OK; тайл 2/2, мутанты 13/13; BEU 4/4, мутанты 4/4; отрицательная elaboration 9/9 (N4 недостижима и в upstream); RTL DCache 124/124, мутанты 63/63; `check.sh` под новый набор; черновик PDF | ec7cc04df, следующий |
 
-**Осталось (22.12.2026, работа прервана лимитами пользователя; по порядку):**
-1. Новая база: N1–N4 в `src/`, отрицательные elaboration (`build/neg/*.yml`), сверка DESIGN с
-   CoupledL2 88c39b9 и `MissEntry.io.probe.block` (теперь `w_grantfirst`), `CHIQoSKey` в `CoreResetCL2Harness.scala`, 7b16188 → f2145ad в
-   скриптах (`make_ident_ref.sh`, `check.sh`, `make_package.sh`), TESTPLAN и генераторе PDF.
-2. **BEU с ядром НЕ сбрасывать** (решение пользователя 22.12.2026, отменяет прежнее «BEU сбрасывается с ядром»). Почему: после
-   сброса NMIE = 0, ядро не берёт ни NMI, ни прерывания, а причина ошибки после зависания нужна. Как: убрать `beu_ctl`,
-   `beu_int_gate`, `beu_int_node` (`L2Top.scala`) и строки BEU в `XSTile.scala` (`beu_int_source` — как в upstream); маску
-   `beu_errors.*` по `busy` оставить. `require` с `EnableColdReset` не нужен. Правки: DESIGN (1.1 п. 9, 1.2, 2.2, 5.10, 5.11, 6.2, 6.3, 8.1, 9, 11,
-   12), TESTPLAN (убрать `BEU_NOT_RESET`, `BEU_INT_NOT_MASKED`; проверить, что регистры BEU сброс ядра переживают), модель и стенд тайла.
-   В PDF — требования к прошивке (DESIGN 8.1): до NMIE = 1 прочитать `accrued`, `cause`, `value`, обнулить `accrued` и `cause`, прочитать
-   `accrued` обратно; `cause` = 0 при `accrued[0]` = 1 — ошибка ECC ICache (upstream); линия BEU в PLIC от NMIE не зависит, другой харт её не снимет.
-   Ревью правки и слияния (Opus 5.6, 22.12.2026): к `src/` замечаний нет, 2 minor и 1 nit к тексту — внесены.
-3. **ВЫПОЛНЕНО 22.12.2026** (W0–W4, E4 PASS, мутанты 2/2, `results_wfi_wake.txt`; копия удалена; обе ошибки upstream подтверждены по RTL). **Пробуждение из WFI** — проверить на копии исходников (решение пользователя 22.12.2026): в копии `msip_mux` / `mtip_mux`
-   (`top/XSNoCTop.scala`) берут `clintIntNode` самого XSNoCTop. Фикс в ветку **не вносить**, копию удалить.
-4. **Баг upstream `WFIClockGate`** — описать в итоговом PDF **красной врезкой**, и в сводке в начале, чтобы пользователь не
-   пропустил (его требование). Суть: `WFIClockGate: true` без сброса ядра роняет elaboration XSNoCTop (`XSNoCTop.scala:158` в
-   7b16188: «clintIntNodeOut[0] in XSTileWrap cannot be read»); те же строки в OpenXiangShan kunminghu-v2 f2145ad и
-   kunminghu-v3 d42c055 (прочитано, не собрано). **Вторая ошибка там же** (проверено чтением f2145ad и d42c055): собранный `intSrc` не
-   передан в `WfiStateNext` (стоит `false.B`, `XSNoCTop.scala:167–168`), и прерывания, debug и NMI остановленный такт не будят — в ту же
-   врезку. В OpenXiangShan ничего не писать.
-5. Прогоны, по порядку: formal k с мутантами (`formal/run_formal.sh k`), `scripts/smoke.sh` (FULL и KEEP, SCEN 1–3, 5–10),
-   elaboration модулей и эквивалентность (4 миттера), `scripts/run_cl2.sh all`, код этапов 5–9 и 11 TESTPLAN, полный набор, новые
-   эталоны (утверждает пользователь), PDF, пакет.
+**Осталось (22.12.2026; по порядку):**
+1. Итоговый прогон `check.sh` (все шаги `--full`) на закоммиченном состоянии, `--write-results`. Фоновая команда живёт не дольше 2 ч, поэтому
+   частями через `--steps`: A `compile,elab_modules,neg_elab,ident_modules`; B1 `smoke,formal_quick,formal,equiv,rtl_dcache_smoke,rtl_dcache,cl2_release`;
+   B2 `regress,soak`; C `elab_noc,ident_xsnoctop`; D `wfi_wake,tile_iso,beu`. Между частями `src/` и `verification/` (кроме результатов) не менять.
+2. **Эталон идентичности f2145ad** — `scripts/make_ident_ref.sh reference` (временная копия, один прогон, удаление) — **только после «да»
+   пользователя**, вопрос задан 22.12.2026. Без эталона I1 / I2 — `NOT VERIFIED`, итог INCOMPLETE. После него: коммит эталона и
+   `check.sh --steps ident_modules,ident_xsnoctop --write-results`.
+3. Новые эталонные числа — пользователю на утверждение.
+4. PDF: вычитать вторую половину (с раздела 5), собрать `python3 make_pdf.py ../xscore_reset_v6.pdf` в `core-reset/doc`; пакет — `core-reset/make_package.sh`.
+   В PDF обязательны: красная врезка об ошибках upstream `WFIClockGate` на первой странице (есть), требования к прошивке по BEU (DESIGN 8.1).
+5. Сводка пользователю и вопрос о слиянии (по умолчанию не сливаем). Устаревшие файлы (`elab/ident_ref_7b16188.txt` и др.) — удалять только с согласия.
 
-**Точка возобновления (22.12.2026, 14:05 UTC).** Всё закоммичено и запушено, фоновых процессов и субагентов нет.
-- Сделано на моделях ред. 3: formal f — prove 100 и 16 PASS, cover 14, мутанты 29/29 пойманы; adapters — prove PASS, 11/11;
-  k — только prove `rstCycles` 16 PASS. Файлы `results_formal_f.txt`, `results_formal_adapters.txt` — новые; остальные
-  `results_*`, `coverage_*`, `regress_summary.txt` и PDF — от прежнего дизайна, их числа не использовать.
-- Ни разу не запускались: smoke, эквивалентность, `cl2_release`, тест тайла и RTL-тест DCache на новом дизайне.
-- `src/` = патч `9ded26bfd` на базе f2145ad; без N1–N4 и ещё со сбросом BEU. Начать с пп. 1–2: один исполнитель Sonnet 5.6 на
-  `src/`, архитектор Opus 5.6 правит DESIGN и TESTPLAN, затем ревью диффа. Тексты N1–N4 — коммит 7b2edfc1d (diff DESIGN.md).
-- Отрицательные elaboration: `elab/neg_keep_no_enable.yml` (XSNoCTop) и `elab/neg_xstop.yml` (XSTop, `CONFIG=DefaultConfig`) обязаны упасть на
-  `require`; `elab/neg_wfi_only.yml` воспроизводит баг upstream. YAML полной сборки — `elab/xsnoctop_full.yml`, `xsnoctop_keep.yml`.
-- `build/` не в git и может пропасть вместе с контейнером: RTL там — от старой базы, жалеть не о чем.
-- Назначенное продолжение — 19:05 UTC. Прежних субагентов не ждать, создавать новых по этому файлу.
+**Решения, которые легко забыть:** BEU с ядром не сбрасывается (22.12.2026, отменяет прежнее: после сброса NMIE = 0, а причина ошибки нужна).
+Ошибки upstream в `WFIClockGate` (`top/XSNoCTop.scala` f2145ad: elaboration падает на строке 159; `intSrc` не передан в `WfiStateNext`, строки
+167–168) в ветке **не исправлять**, только описать; в OpenXiangShan ничего не писать. Пробуждение проверяется на временной копии (шаг `wfi_wake`).
 
 Память: лимит контейнера ~14 ГБ, firtool на XSNoCTop берёт ~8,5 ГБ, Chisel ~8,2 ГБ — запускать разными процессами
 (`FIRTOOL=/bin/false` у make, затем firtool отдельно).
@@ -196,39 +177,15 @@ elaboration v5 и `XSTop.fir` не хранить.
 - Коммиты: английский, стиль XiangShan, в конце `Co-Authored-By` и `Claude-Session`.
 
 ### 5. Проверки
-- Одна точка входа `core-reset/verification/check.sh --quick | --full`:
-  `--quick` — `mill xiangshan.compile`, elaboration модулей, smoke (сценарии × FULL/KEEP; состав — по архитектуре тестов v6),
-  formal prove `rstCycles` 16 (`QUICK=1`; BMC всей модели не сходится — заменён доказательствами); `--full` — плюс
-  prove (`rstCycles` 100 и 16), cover, мутанты, эквивалентность Chisel ↔ модели, регрессия, soak, полная
-  elaboration XSNoCTop (FULL и KEEP). Опции: `--skip-elab-noc`, `--write-results` (иначе вывод в
-  `verification/build/check/`), `--dirty`. Отказ (код 2), если `src/` или `verification/` не закоммичены или
-  HEAD не запушен.
-- У каждой функции — направленная проверка и мутант (таблица v6, 18.11.2026; полная трассировка — TESTPLAN §1.1–1.2):
-
-  | Функция | Свойство / сценарий | Мутант |
-  |---|---|---|
-  | сброс-уровень, ≥ 100 тактов | P13, P14, S6, S7; SCEN 3, 7, 9 | `RESET_EARLY` |
-  | раннее закрытие A некогерентных | P9, S3 | `NO_EARLY_BLOCK` |
-  | выход из sQuiesce при тишине некогерентных | P10, S4 | `NO_EARLY_QUIET` |
-  | B закрыт с первого такта sDrain | P18, S5; SCEN 6 сл. 4 | `LATE_HOLDB`; `GATE_MUTANT_NO_HOLDB` (KEEP: SCEN 6, SCEN 2 — редкий) |
-  | решение по `quiet` текущего такта | P1, P19; SCEN 6 сл. 5 | `STALE_QUIET` |
-  | флаги пустоты, опустошение | P19; SCEN 5 C1–C16 (C16 — Acquire в MissQueue не отправлен); RTL D1–D11 | `NO_DRAIN`; `QUIESCE_MUTANT_NO_MQ_WAIT` (SCEN 5 C16); `_NO_WBQ_WAIT`, `_NO_MP_WAIT`, `_NO_BLOCK` (редкие) |
-  | опережение изоляции | P21, S9, T5 | `NO_ISO_LEAD`; `ISO_SHORT` (ISO2) |
-  | снятие изоляции после выхода ядра | P22, P20, S8, T5 | `ISO_EARLY_DROP`, `NO_FE_WAIT` |
-  | `l1.req` в sIso | P23; S18 (по `l1.req`); K4 | `NO_REQ_IN_ISO` (`isoCycles` = 1 — только формально P23, `+FORMALONLY`; ISO2 — S18) |
-  | FULL: NtoN только в sReset / sRelease | P12, P8N, S13, K7 | `ACK_IN_ISO` (SCEN 6, SCEN 2 — редкий), `GATE_MUTANT_NO_ACKB`, `GATE_MUTANT_ACK_PARAM` |
-  | KEEP: freeze с sIso (запись и чтение) | P24, S15, K5 | `LATE_FREEZE`, `FREEZE_MUTANT_NO_READ_MASK`, `FREEZE_MUTANT_NO_SRAM_MASK` |
-  | `hartInReset` = `busy` | P11, S11, T5 | `LATE_HART_IN_RESET` |
-  | `busy` без провала | P25, S12; SCEN 8 | `BUSY_GAP` |
-  | изоляция TileLink-рёбер | P15, P17; L1–L3 (`fv_adapters`) | `GATE_MUTANT_NO_ISO_A`…`_E`, `ISO_MUTANT_NO_ISO` |
-  | маски предвыборки, боковые сигналы | T1–T4 (RTL тайла) | TM1 `PF_MASK_LATE`, TM2 `NO_SIDEBAND_ISO` |
-  | KEEP: `l1_keep_reset` от сброса тайла | T6 | TM3 `KEEP_RESET_WITH_CORE` |
-  | идентичность при `EnableCoreReset = false` | I1, I2 | — |
-
+- Одна точка входа `core-reset/verification/check.sh --quick | --full | --steps a,b,c` (состав шагов — в заголовке файла и TESTPLAN 10).
+  Опции: `--skip-elab-noc`, `--skip-rtl`, `--write-results` (иначе вывод в `verification/build/check/`), `--dirty`. Коды: 0 PASS, 1 FAIL
+  или HOLES, 2 отказ (не закоммичено или не запушено), 3 INCOMPLETE (есть NOT VERIFIED или SKIP). `--full` — около 4,5 ч (оценка), `--quick` — около 50 мин.
+- У каждой функции — направленная проверка и мутант; полная трассировка — TESTPLAN 1.1–1.2, список функций — DESIGN 9. Мутант пойман, только
+  если сработала проверка дизайна: сбой сборки, ошибка стенда и сторожевой таймер — не поимка.
 - Немой мутант — дыра: сообщить, не прятать. Список ожидаемо эквивалентных мутантов (`+EQUIV`, формальные
   «должны доказываться») заморожен; расширять — только решением пользователя.
-- Замороженные эталоны — числа HANDOFF §6.4–6.5. Расхождение описывается, эталон не подгоняется.
-- Seed-ы редких мутантов подобраны под Verilator 5.049; на другой версии — `seedsearch.sh`, новые списки
+- Замороженные эталоны — числа последнего прогона, утверждённого пользователем (для нового дизайна ещё не утверждены). Расхождение описывается, эталон не подгоняется.
+- Seed-ы редких мутантов (`scripts/rare_seeds.txt`) подобраны под Verilator 5.050; на другой версии — `seedsearch.sh`, новые списки
   записываются в результаты и PDF.
 - Проверки не ослаблять; ошибка стенда исправляется и описывается во врезке «что нашла сама проверка».
 - Оракулы: эквивалентность RTL ↔ модели (`eq_chisel`), табло L2-модели, формальные свойства.
