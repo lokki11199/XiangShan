@@ -71,7 +71,14 @@ def verif_summary(C):
     out.append(_script_line('тест изоляции тайла', C.tile))
     out.append(_script_line('тест BEU', C.beu))
     out.append(_script_line('отрицательная elaboration', C.neg))
-    out.append('полная elaboration XSNoCTop и идентичность RTL: %s' % ('есть (раздел 10.2)' if C.elab else ND))
+    ls = (C.elab or '').splitlines()
+    ok = [c for c in ('off', 'full', 'keep') if any(l.startswith('elab XSNoCTop %s: PASS' % c) for l in ls)
+          and any(l.startswith('structural %s: OK' % c) for l in ls)]
+    out.append('полная elaboration XSNoCTop и структура RTL: ' + ('PASS %d из 3 (%s)' % (len(ok), ', '.join(ok)) if ok else ND))
+    for key, what in (('dcache', 'DCache'), ('xsnoctop', 'XSNoCTop')):
+        l = next((l for l in ls if l.startswith('identity ' + key)), '')
+        res = 'совпадает' if ': IDENTICAL' in l else 'НЕ совпадает' if ': DIFFERENT' in l else '<b>НЕ ПРОВЕРЕНО</b> (нет эталона)'
+        out.append('RTL %s при `EnableCoreReset = false` против f2145ad: %s' % (what, res))
     return out
 
 
