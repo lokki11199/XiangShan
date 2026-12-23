@@ -1,0 +1,19 @@
+#unit: beu
+#status: PASS
+#seconds: 11
+#time: 2026-12-23T04:28:00Z
+#head: 05f2bee26
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 35404565ecccb608c43f9c18a96ae86075802682
+#detail: beu: runs=4 pass=4 fail=0 mutant-runs=4 caught=4 skipped=0
+===== FILE results_beu.txt
+beu CFG=full CASE=B0..B10 SEED=1 : RESULT: PASS
+beu CFG=full CASE=B0..B10 SEED=2 : RESULT: PASS
+beu CFG=keep CASE=B0..B10 SEED=1 : RESULT: PASS
+beu CFG=keep CASE=B0..B10 SEED=2 : RESULT: PASS
+beu CFG=full CASE=B0..B10 SEED=1 MUTANT=TM10 : RESULT: FAIL B6
+beu CFG=full CASE=B0..B10 SEED=2 MUTANT=TM10 : RESULT: FAIL B6
+beu CFG=keep CASE=B0..B10 SEED=1 MUTANT=TM10 : RESULT: FAIL B6
+beu CFG=keep CASE=B0..B10 SEED=2 MUTANT=TM10 : RESULT: FAIL B6
+beu: runs=4 pass=4 fail=0 mutant-runs=4 caught=4 skipped=0
+beu: 0 unexpected
