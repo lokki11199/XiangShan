@@ -1,0 +1,24 @@
+#unit: wfi_runs
+#status: PASS
+#seconds: 2
+#time: 2026-12-23T04:26:42Z
+#head: 26897b176
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 2c5540797bd4e2214834c159d34abd67dbb59eb8
+#detail: wfi_wake: 0 unexpected
+===== FILE results_wfi_wake.txt
+  E4 io_debug_reset -> AsyncResetSynchronizerShiftReg_w1_d3_i0 coreResetWake_chain
+  E4 io_hartResetReq -> AsyncResetSynchronizerShiftReg_w1_d3_i0 coreResetWake_chain_1
+  E4 io_core_reset_req -> AsyncResetSynchronizerShiftReg_w1_d3_i0 coreResetWake_chain_2
+  E4 _core_with_l2_io_core_reset_busy -> AsyncResetSynchronizerShiftReg_w1_d3_i0 coreResetWake_chain_3
+E4 : RESULT: PASS
+WFI CFG=copy CASE=W0 SEED=1 : RESULT: PASS
+  W0 wake by interrupts (informative): msip(clint_0_0)=no mtip(clint_0_1)=no debug=no meip(plic_0_0)=no seip(plic_1_0)=no nmi_31(nmi_0_0)=no nmi_43(nmi_0_1)=no msi(msiInfo_valid)=no
+WFI CFG=copy CASE=W1 SEED=1 : RESULT: PASS
+WFI CFG=copy CASE=W2 SEED=1 : RESULT: PASS
+WFI CFG=copy CASE=W3 SEED=1 : RESULT: PASS
+WFI CFG=copy CASE=W4 SEED=1 : RESULT: PASS
+WFI CFG=copy CASE=W2 SEED=1 MUTANT=WM1 : RESULT: FAIL W2: debug_reset drop_after=0: the sequence does not end, tile clock stopped for 595 cycles (CAUGHT)
+WFI CFG=copy CASE=W3 SEED=1 MUTANT=WM1 : RESULT: FAIL W3 k=0: debug_reset drop_after=0: the sequence does not end, tile clock stopped for 595 cycles (CAUGHT)
+WFI CFG=copy CASE=W1 SEED=1 MUTANT=WM2 : RESULT: FAIL W1: debug_reset: tile clock edge after -1 cycles (limit 16) (CAUGHT)
+wfi_wake: 0 unexpected
