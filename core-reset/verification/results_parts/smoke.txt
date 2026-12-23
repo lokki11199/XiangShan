@@ -1,0 +1,8 @@
+#unit: smoke
+#status: PASS
+#seconds: 4
+#time: 2026-12-23T02:42:23Z
+#head: e43d52d15
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 4d157694c4667ec2da892b701cffe1a0f1b8524a
+#detail: 18 runs, 0 failed (logs build/smoke/)
