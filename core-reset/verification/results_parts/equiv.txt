@@ -1,0 +1,14 @@
+#unit: equiv
+#status: PASS
+#seconds: 231
+#time: 2026-12-23T03:38:40Z
+#head: d386bf902
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: d50ddac1512dbb56c63bbe6f5fe00b4725f86769
+#detail: 0 miter(s) not PASS
+===== FILE results_equiv.txt
+ctrl            bmc30: PASS 2.0s        prove: PASS 1.3s
+gate_c_full     bmc30: PASS 113.6s      prove: PASS 5.4s
+gate_c_keep     bmc30: PASS 96.5s       prove: PASS 3.2s
+gate_ul         bmc30: PASS 8.3s        prove: PASS 0.7s
+failed miters: 0
