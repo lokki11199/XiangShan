@@ -1,0 +1,19 @@
+#unit: tile_iso_keep
+#status: PASS
+#seconds: 31
+#time: 2026-12-23T04:27:46Z
+#head: 3b4ae9ed2
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 2100aec40bd78452360813ed04622a0194d9d71b
+#detail: tile_iso: runs=1 pass=1 fail=0 mutant-runs=7 caught=7 skipped=0
+===== FILE tile_iso_part.txt
+TILE CFG=keep : RESULT: PASS [T2 SKIP: ^io_teemsiAck: no such signal in this configuration (no TEE IMSIC in this configuration); ^io_debugTopDown_: no such signal in this configuration (TopDown not built); ^io_l2_tlb_req_req_ready$: no such signal in this configuration (ready unused by CoupledL2, removed by firtool)]
+TILE CFG=keep MUTANT=TM1 : CAUGHT  T3
+TILE CFG=keep MUTANT=TM2 : CAUGHT  T1
+TILE CFG=keep MUTANT=TM4 : CAUGHT  T1 T2 T3 T5
+TILE CFG=keep MUTANT=TM7 : CAUGHT  T5 T7 T8 (no isolate)
+TILE CFG=keep MUTANT=TM8 : CAUGHT  T8
+TILE CFG=keep MUTANT=TM9 : CAUGHT  T7
+TILE CFG=keep MUTANT=TM3 : CAUGHT  T6
+tile_iso: runs=1 pass=1 fail=0 mutant-runs=7 caught=7 skipped=0
+tile_iso: 0 unexpected
