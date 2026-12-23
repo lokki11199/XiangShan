@@ -1,0 +1,8 @@
+#unit: wfi_elab
+#status: PASS
+#seconds: 614
+#time: 2026-12-23T04:26:37Z
+#head: 8439710ff
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 2c5540797bd4e2214834c159d34abd67dbb59eb8
+#detail: RTL of the copy in build/wfi/rtl
