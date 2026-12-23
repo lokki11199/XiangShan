@@ -1,0 +1,22 @@
+#unit: formal_k_mut2
+#status: PASS
+#seconds: 530
+#time: 2026-12-23T03:34:24Z
+#head: f792870a6
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration k: KEEP (-D CFG_KEEP)
+CTRL_MUTANT_NO_ISO_LEAD          bmc : FAIL at cycle 4  P21_iso_lead 
+CTRL_MUTANT_RELEASE_REQ_LOST     bmc 60 clean or >300s, (pdr): FAIL at cycle 24  P27_release_req_to_reset 
+CTRL_MUTANT_BUSY_GAP             bmc : FAIL at cycle 23  P27_release_req_to_reset 
+CTRL_MUTANT_NO_EARLY_BLOCK       bmc : FAIL at cycle 2  P9_no_new_noncoherent 
+CTRL_MUTANT_LATE_HOLDB           bmc : FAIL at cycle 3  P18_b_held_from_first_drain_cycle 
+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO bmc : FAIL at cycle 4  P28_block_is_busy 
+CTRL_MUTANT_LATE_HART_IN_RESET   bmc : FAIL at cycle 2  P11_hart_in_reset_is_busy 
+CTRL_MUTANT_IN_RESET_WIDE        bmc : FAIL at cycle 4  P6_reset_only_in_reset 
+GATE_MUTANT_ALWAYS_QUIET         bmc : FAIL at cycle 2  P5_quiet_is_sound 
+GATE_MUTANT_CUT_A                bmc : FAIL at cycle 2  P4_a_message_not_cut 
+formal: 0 unexpected result(s)
