@@ -1,0 +1,11 @@
+#unit: noc_firtool_off
+#status: PASS
+#seconds: 325
+#time: 2026-12-23T04:00:28Z
+#head: 52410214f
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 0b768d5371e39b46ccc8d3fe0c0e12928c49490f
+#detail: elab XSNoCTop off: PASS (Chisel 2:56, firtool 5:24, 1729 files)
+===== FILE elab_lines_off.txt
+elab XSNoCTop off: PASS (Chisel 2:56, firtool 5:24, 1729 files)
+structural off: OK
