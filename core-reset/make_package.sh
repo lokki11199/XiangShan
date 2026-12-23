@@ -36,7 +36,7 @@ if git cat-file -e HEAD:core-reset/xscore_reset_v6.pdf 2>/dev/null; then git sho
 # 4. verification: the tracked files of HEAD (no build/, no sby work directories) and DESIGN.md
 VO=$OUT/verification
 git archive HEAD core-reset/verification | tar -x -C "$VO" --strip-components=2
-rm -f "$VO/.gitignore" "$VO/elab/ident_ref_7b16188.txt"     # the reference of the previous base
+rm -f "$VO/.gitignore"
 git show HEAD:core-reset/DESIGN.md > "$OUT/DESIGN.md"
 chmod +x "$VO"/check.sh "$VO"/scripts/*.sh "$VO"/formal/*.sh 2>/dev/null || true
 
