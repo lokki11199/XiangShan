@@ -1,0 +1,11 @@
+#unit: noc_firtool_keep
+#status: PASS
+#seconds: 297
+#time: 2026-12-23T04:16:07Z
+#head: b50ea2b46
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 0b768d5371e39b46ccc8d3fe0c0e12928c49490f
+#detail: elab XSNoCTop keep: PASS (Chisel 2:41, firtool 4:55, 1737 files)
+===== FILE elab_lines_keep.txt
+elab XSNoCTop keep: PASS (Chisel 2:41, firtool 4:55, 1737 files)
+structural keep: OK
