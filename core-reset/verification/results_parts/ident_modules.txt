@@ -1,0 +1,11 @@
+#unit: ident_modules
+#status: PASS
+#seconds: 1137
+#time: 2026-12-23T02:42:17Z
+#head: deb7a21c3
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 7a4e4de53a57f558417b5cecea73c6e3ec7fb1ad
+#detail: IDENTICAL (6d57ec6fa271)
+===== FILE results_elab.txt
+# check.sh identity, HEAD deb7a21c3
+identity dcache (module bench, EnableCoreReset=false vs f2145ad, HEAD deb7a21c3): IDENTICAL (files=1, total 6d57ec6fa271)
