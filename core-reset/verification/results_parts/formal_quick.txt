@@ -1,0 +1,8 @@
+#unit: formal_quick
+#status: PASS
+#seconds: 28
+#time: 2026-12-23T02:42:53Z
+#head: 4d9e774fa
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: unexpected results: f k 0, adapters 0
