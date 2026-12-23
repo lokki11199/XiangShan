@@ -1,0 +1,14 @@
+#unit: formal_k_prove
+#status: PASS
+#seconds: 136
+#time: 2026-12-23T03:13:29Z
+#head: b802ef93c
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration k: KEEP (-D CFG_KEEP)
+design prove rstCycles=100 (abc pdr, unbounded): PASS  (127.89 sec)
+design prove rstCycles=16 (abc pdr, unbounded): PASS  (6.56 sec)
+formal: 0 unexpected result(s)
