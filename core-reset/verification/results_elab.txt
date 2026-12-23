@@ -13,3 +13,4 @@ elab XSNoCTop full: PASS (Chisel 3:48, firtool 8:26, 1737 files)
 structural full: OK
 elab XSNoCTop keep: PASS (Chisel 3:53, firtool 9:25, 1737 files)
 structural keep: OK
+identity dcache (module bench, HEAD b0fc7fff6): NOT VERIFIED: no reference of f2145ad

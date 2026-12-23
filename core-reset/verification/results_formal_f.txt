@@ -1,9 +1,9 @@
 tools: Yosys 0.70 , abc pdr, smtbmc yices
 === configuration f: FULL
-design prove rstCycles=100 (abc pdr, unbounded): PASS  (64.28 sec)
-design prove rstCycles=16 (abc pdr, unbounded): PASS  (7.31 sec)
+design prove rstCycles=100 (abc pdr, unbounded): PASS  (157.07 sec)
+design prove rstCycles=16 (abc pdr, unbounded): PASS  (10.35 sec)
 design      bmc: not run (the unbounded proofs with abc pdr cover every depth; the assumptions are shown satisfiable by the covers reached)
-design      cover (as assert, abc pdr; step = length of the trace found by pdr, not necessarily the shortest): PASS (14 reached: C1 step 8, C2 step 9, C4 step 27, C5 step 27, C6 step 52, C7 step 29, C8 step 28, C9 step 30, C10 step 45, C11 step 27, C12 step 27, C13 step 34, C15 step 6, C16 step 45,)
+design      cover (as assert, abc pdr; step = length of the trace found by pdr, not necessarily the shortest): PASS (14 reached: C1 step 8, C2 step 9, C4 step 27, C5 step 27, C6 step 52, C7 step 34, C8 step 28, C9 step 28, C10 step 45, C11 step 27, C12 step 27, C13 step 30, C15 step 6, C16 step 45,)
 CTRL_MUTANT_NO_DRAIN             bmc : FAIL at cycle 4  P19_decision_after_drained P1_reset_point_clean 
 CTRL_MUTANT_STALE_QUIET          bmc : FAIL at cycle 4  P19_decision_after_drained 
 CTRL_MUTANT_NO_L1_IDLE           bmc : FAIL at cycle 4  P19_decision_after_drained 
@@ -16,7 +16,7 @@ CTRL_MUTANT_ISO_LATE             bmc : FAIL at cycle 4  P16_isolation_only_in_pr
 CTRL_MUTANT_ISO_EARLY_DROP       bmc : FAIL at cycle 22  P16_isolation_covers_reset P16_isolation_only_in_procedure P22_iso_drop_after_core_up 
 CTRL_MUTANT_NO_ISO_LEAD          bmc : FAIL at cycle 4  P21_iso_lead 
 CTRL_MUTANT_RELEASE_REQ_LOST     bmc : FAIL at cycle 23  P27_release_req_to_reset 
-CTRL_MUTANT_BUSY_GAP             bmc : FAIL at cycle 23  P27_release_req_to_reset 
+CTRL_MUTANT_BUSY_GAP             bmc 60 clean or >300s, (pdr): FAIL at cycle 23  P27_release_req_to_reset 
 CTRL_MUTANT_NO_EARLY_BLOCK       bmc : FAIL at cycle 2  P9_no_new_noncoherent 
 CTRL_MUTANT_LATE_HOLDB           bmc : FAIL at cycle 3  P18_b_held_from_first_drain_cycle 
 CTRL_MUTANT_BLOCK_DROPPED_IN_ISO bmc : FAIL at cycle 4  P28_block_is_busy 
@@ -34,4 +34,3 @@ GATE_MUTANT_NO_ACKB              bmc : FAIL at cycle 4  P8N_taken_at_once
 GATE_MUTANT_ACK_PARAM            bmc : FAIL at cycle 5  P12_ack_is_NtoN 
 GATE_MUTANT_ACK_IN_DRAIN         bmc : FAIL at cycle 3  P12_take_only_isolated P18_b_held_from_first_drain_cycle P8N_not_taken_in_drain 
 formal: 0 unexpected result(s)
-rc=0 sec=1124

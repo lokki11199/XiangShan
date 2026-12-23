@@ -1,5 +1,5 @@
-ctrl            bmc30: PASS 5.0s        prove: PASS 5.6s
-gate_c_full     bmc30: PASS 290.2s      prove: PASS 9.5s
-gate_c_keep     bmc30: PASS 194.4s      prove: PASS 7.4s
-gate_ul         bmc30: PASS 13.8s       prove: PASS 1.7s
+ctrl            bmc30: PASS 2.1s        prove: PASS 1.9s
+gate_c_full     bmc30: PASS 135.9s      prove: PASS 4.0s
+gate_c_keep     bmc30: PASS 123.3s      prove: PASS 5.9s
+gate_ul         bmc30: PASS 10.7s       prove: PASS 0.8s
 failed miters: 0

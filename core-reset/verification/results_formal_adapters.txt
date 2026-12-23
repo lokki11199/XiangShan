@@ -1,6 +1,6 @@
 tools: Yosys 0.70 , abc pdr, smtbmc yices
 === adapters: fv_adapters (isolation of the gates, free control inputs)
-adapters prove (abc pdr, unbounded): PASS  (2.31 sec)
+adapters prove (abc pdr, unbounded): PASS  (3.54 sec)
 GATE_MUTANT_NO_ISO_A             adapters bmc : FAIL at cycle 1  L1_tlc_isolation_full 
 GATE_MUTANT_NO_ISO_B             adapters bmc : FAIL at cycle 1  L1_tlc_isolation_full 
 GATE_MUTANT_NO_ISO_C             adapters bmc : FAIL at cycle 1  L1_tlc_isolation_full 
