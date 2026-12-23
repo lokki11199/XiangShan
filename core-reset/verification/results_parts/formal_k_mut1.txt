@@ -1,0 +1,22 @@
+#unit: formal_k_mut1
+#status: PASS
+#seconds: 631
+#time: 2026-12-23T03:25:31Z
+#head: 3fbfb9889
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration k: KEEP (-D CFG_KEEP)
+CTRL_MUTANT_NO_DRAIN             bmc : FAIL at cycle 4  P19_decision_after_drained P1_reset_point_clean 
+CTRL_MUTANT_STALE_QUIET          bmc : FAIL at cycle 4  P19_decision_after_drained P1_reset_point_clean 
+CTRL_MUTANT_NO_L1_IDLE           bmc : FAIL at cycle 4  P19_decision_after_drained 
+CTRL_MUTANT_NO_FE_WAIT           bmc : FAIL at cycle 23  P16_isolation_covers_reset P20_run_only_after_frontend P22_iso_drop_after_core_up P25_busy_falls_only_from_release 
+CTRL_MUTANT_NO_EARLY_QUIET       bmc : FAIL at cycle 3  P10_noncoherent_quiet_in_drain P26_quiesce_holds 
+CTRL_MUTANT_NO_MISS_WAIT         bmc : FAIL at cycle 3  P10_no_acquire_on_drain_entry P26_quiesce_holds 
+CTRL_MUTANT_QUIESCE_WAITS_ALL    bmc : FAIL at cycle 3  P26_quiesce_ends 
+CTRL_MUTANT_RESET_EARLY          bmc : FAIL at cycle 22  P13_reset_until_req_drops 
+CTRL_MUTANT_ISO_LATE             bmc : FAIL at cycle 4  P16_isolation_only_in_procedure 
+CTRL_MUTANT_ISO_EARLY_DROP       bmc : FAIL at cycle 22  P16_isolation_covers_reset P16_isolation_only_in_procedure P22_iso_drop_after_core_up 
+formal: 0 unexpected result(s)
