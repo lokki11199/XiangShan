@@ -1,0 +1,14 @@
+#unit: formal_f_prove
+#status: PASS
+#seconds: 115
+#time: 2026-12-23T02:47:00Z
+#head: cf3ee5b8c
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration f: FULL
+design prove rstCycles=100 (abc pdr, unbounded): PASS  (103.46 sec)
+design prove rstCycles=16 (abc pdr, unbounded): PASS  (10.38 sec)
+formal: 0 unexpected result(s)
