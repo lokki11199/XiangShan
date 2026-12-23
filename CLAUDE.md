@@ -53,12 +53,13 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 **Осталось (22.12.2026; по порядку):**
 1. Итоговый прогон `check.sh` (все шаги `--full`) на закоммиченном состоянии, `--write-results`. Фоновая команда живёт не дольше 2 ч, поэтому
    частями через `--steps`: A `compile,elab_modules,neg_elab,ident_modules`; B1 `smoke,formal_quick,formal,equiv,rtl_dcache_smoke,rtl_dcache,cl2_release`;
-   B2 `regress,soak`; C `elab_noc,ident_xsnoctop`; D `wfi_wake,tile_iso,beu`. Между частями `src/` и `verification/` (кроме результатов) не менять.
-2. **Эталон идентичности f2145ad** — `scripts/make_ident_ref.sh reference` (временная копия, один прогон, удаление) — **только после «да»
-   пользователя**, вопрос задан 22.12.2026. Без эталона I1 / I2 — `NOT VERIFIED`, итог INCOMPLETE. После него: коммит эталона и
+   B2 `regress,soak`; C `elab_noc,ident_xsnoctop`; D `wfi_wake,tile_iso,beu`. A и B1 — PASS (23.12.2026, b493d4e23), кроме идентичности. Между частями `src/` и `verification/` (кроме результатов) не менять.
+2. **Эталон идентичности f2145ad — разрешён пользователем 23.12.2026** (одна временная копия, один прогон, удаление):
+   `REF=<scratchpad>/ref_f2145ad scripts/make_ident_ref.sh reference` после B2 (память), затем удалить копию (сначала ссылки на подмодули).
+   Без эталона I1 / I2 — `NOT VERIFIED`, итог INCOMPLETE. После него: коммит эталона и
    `check.sh --steps ident_modules,ident_xsnoctop --write-results`.
 3. Новые эталонные числа — пользователю на утверждение.
-4. PDF: вычитать вторую половину (с раздела 5), собрать `python3 make_pdf.py ../xscore_reset_v6.pdf` в `core-reset/doc`; пакет — `core-reset/make_package.sh`.
+4. PDF вычитан (23.12.2026); собрать `python3 make_pdf.py ../xscore_reset_v6.pdf` в `core-reset/doc`; пакет — `core-reset/make_package.sh`.
    В PDF обязательны: красная врезка об ошибках upstream `WFIClockGate` на первой странице (есть), требования к прошивке по BEU (DESIGN 8.1).
 5. Сводка пользователю и вопрос о слиянии (по умолчанию не сливаем). Устаревшие файлы (`elab/ident_ref_7b16188.txt` и др.) — удалять только с согласия.
 
@@ -72,7 +73,7 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 Решения пользователя 22.12.2026 (подробно — `core-reset/review/DESIGN_review_2.md`, C.7; заменяют прежние там, где
 расходятся): FULL — гейт отвечает NtoN уже с sIso; сбросы подряд — sRelease → sReset, B между ними не открывается;
 все выходы ядра маскируются по `busy` с первого такта (трасса и ошибки BEU за опустошение теряются); BEU
-с ядром не сбрасывается (решение изменено 22.12.2026, см. «Осталось», п. 2); `EnableCoreReset` с XSTop, TL-L3 или без DCache — ошибка elaboration; разрез моста
+с ядром не сбрасывается (решение изменено 22.12.2026, см. «Решения, которые легко забыть»); `EnableCoreReset` с XSTop, TL-L3 или без DCache — ошибка elaboration; разрез моста
 предвыборки L1 → L2 остаётся; частный таймер — только описать. Новые эталонные числа утверждает пользователь.
 
 Решения пользователя по TESTPLAN §11 (16.11.2026): RTL-тест DCache — в `--quick` (FULL, сид 1), полный набор — в
