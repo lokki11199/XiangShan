@@ -1,0 +1,15 @@
+#unit: rtl_dcache_full_mut3
+#status: PASS
+#seconds: 19
+#time: 2026-12-23T03:41:53Z
+#head: a6b332f70
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: d30596e63fa1c544b2a415efa6925f07180d9053
+#detail: runs=0 pass=0 mutant-runs=6 caught=6
+===== FILE mutants.txt
+RTL CFG=FULL CASE=D14 SEED=1 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=FULL CASE=D14 SEED=2 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=FULL CASE=D14 SEED=3 CTRL=model+CTRL_MUTANT_QUIESCE_WAITS_ALL : RESULT: FAIL ERROR ERROR K2: sQuiesce did not end in the cycle after missIdle [cycle 593 phase 1]
+RTL CFG=FULL CASE=D12 SEED=1 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 820 phase 0]
+RTL CFG=FULL CASE=D12 SEED=2 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 820 phase 0]
+RTL CFG=FULL CASE=D12 SEED=3 CTRL=model+CTRL_MUTANT_RELEASE_REQ_LOST : RESULT: FAIL ERROR ERROR K6: D12: no second reset after a pulse at cycle 0 of 7 of sRelease [cycle 820 phase 0]
