@@ -1,0 +1,19 @@
+#unit: neg_elab
+#status: PASS
+#seconds: 62
+#time: 2026-12-23T02:23:18Z
+#head: 63d7d3faa
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 29914d8abea89abd309e16a5c4a08bde8c350ef3
+#detail: neg_elab: runs=9 pass=9 fail=0 mutant-runs=0 caught=0 skipped=0
+===== FILE results_neg_elab.txt
+NEG CASE=N1 CONTROL : RESULT: PASS accepted
+NEG CASE=N1 : RESULT: PASS rejected: CoreResetKeepL1 has no effect without EnableCoreReset
+NEG CASE=N2 CONTROL : RESULT: PASS accepted
+NEG CASE=N2 : RESULT: PASS rejected: EnableCoreReset is supported by XSNoCTop only
+NEG CASE=N3 CONTROL : RESULT: PASS accepted
+NEG CASE=N3 : RESULT: PASS rejected: L1 prefetch to a TileLink L3 is not supported
+NEG CASE=N4 : RESULT: PASS not constructible upstream either (DCacheWrapper.scala:122); the require of XSTile is not reached
+NEG CASE=N5 CONTROL : RESULT: PASS accepted
+NEG CASE=N5 : RESULT: PASS rejected: EnableCoreReset needs L2 and a real DCache
+neg_elab: runs=9 pass=9 fail=0 mutant-runs=0 caught=0 skipped=0
