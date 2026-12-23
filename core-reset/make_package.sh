@@ -40,6 +40,16 @@ rm -f "$VO/.gitignore"
 git show HEAD:core-reset/DESIGN.md > "$OUT/DESIGN.md"
 chmod +x "$VO"/check.sh "$VO"/scripts/*.sh "$VO"/formal/*.sh 2>/dev/null || true
 
+# 4b. the AsciiDoc version of the document (.adoc, docinfo.html, README.md, images/), from HEAD; no HTML is built
+git cat-file -e HEAD:core-reset/doc/adoc 2>/dev/null || { echo "ERROR: core-reset/doc/adoc is not committed"; exit 1; }
+mkdir -p "$OUT/adoc"
+git archive HEAD core-reset/doc/adoc | tar -x -C "$OUT/adoc" --strip-components=3
+nd=$(find "$OUT/adoc/images" -name '*.drawio' | wc -l); ns=$(find "$OUT/adoc/images" -name '*.svg' | wc -l)
+[ "$nd" = 10 ] && [ "$ns" = 10 ] || { echo "ERROR: 10 .drawio and 10 .svg expected in adoc/images, found $nd and $ns"; exit 1; }
+for f in "$OUT"/adoc/images/*.drawio; do
+  [ -f "${f%.drawio}.svg" ] || { echo "ERROR: no .svg next to $(basename "$f")"; exit 1; }
+done
+
 # 5. install.sh
 cat > "$OUT/install.sh" <<'EOT'
 #!/bin/bash
@@ -213,7 +223,7 @@ T = '''# Сброс XSCore без сброса L2 (XiangShan Kunminghu V2), ве
 
 Сброс ядра (XSCore = ядро + L1) по `ndmreset` / `hartreset` Debug Module или по запросу кластера. L2 (CoupledL2),
 CHI-порт, кредиты и LINKACTIVE тайла не сбрасываются и работают. Собрано из коммита `@HEAD@`; база: kunminghu-v2 =
-f2145ad (CoupledL2 88c39b9). Описание: `xscore_reset_v6.pdf` и `DESIGN.md`.
+f2145ad (CoupledL2 88c39b9). Описание: `xscore_reset_v6.pdf`, `adoc/` и `DESIGN.md`.
 
 ## ВНИМАНИЕ: ошибки upstream в WFIClockGate
 
@@ -292,7 +302,7 @@ BEU не может: закрыть источник в PLIC или отложи
 ## Состав пакета
 
 `XiangShan/`, `_original/XiangShan/` (из f2145ad), `core-reset.patch`, `install.sh`, `README.md`, `DESIGN.md`,
-`xscore_reset_v6.pdf`, `verification/`.
+`xscore_reset_v6.pdf`, `adoc/` (тот же документ в AsciiDoc, исходники диаграмм drawio), `verification/`.
 '''
 open(os.path.join(out, 'README.md'), 'w').write(T.replace('@HEAD@', head).replace('@TABLE@', table))
 PYEOF
