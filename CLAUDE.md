@@ -51,13 +51,15 @@ ProbeAck NtoN L2 отдаёт их как действительные (SnpOnce,
 | 22.12.2026 | на базе f2145ad: XSNoCTop off / full / keep собраны, структура OK; тайл 2/2, мутанты 13/13; BEU 4/4, мутанты 4/4; отрицательная elaboration 9/9 (N4 недостижима и в upstream); RTL DCache 124/124, мутанты 63/63; `check.sh` под новый набор; черновик PDF | ec7cc04df, следующий |
 
 **Осталось (22.12.2026; по порядку):**
-1. Итоговый прогон `check.sh` (все шаги `--full`) на закоммиченном состоянии, `--write-results`. Фоновая команда живёт не дольше 2 ч, поэтому
-   частями через `--steps`: A `compile,elab_modules,neg_elab,ident_modules`; B1 `smoke,formal_quick,formal,equiv,rtl_dcache_smoke,rtl_dcache,cl2_release`;
-   B2 `regress,soak`; C `elab_noc,ident_xsnoctop`; D `wfi_wake,tile_iso,beu`. A и B1 — PASS (23.12.2026, b493d4e23), кроме идентичности. Между частями `src/` и `verification/` (кроме результатов) не менять.
+1. Итоговый полный прогон — **кусками** (просьба пользователя 23.12.2026: конец лимитов и перезапуск машины не должны убивать работу):
+   `core-reset/verification/check.sh --units --max-minutes 80`, повторять, пока не «all units done»; `--units --status` — что готово; в конце
+   `--units --assemble`. Кусок ≤ ~15 мин, готовый сам коммитится и пушится (`results_parts/`), недоделанный считается заново. Нужна
+   переменная `UNIT_TRAILERS` (две строки-трейлера). Прежние части A и B1 были PASS (b493d4e23), но в куски не засчитаны. Раз в 3 ч будит
+   запланированная задача «Продолжить проверку core-reset-v6»; после прогона удалить её. Пока идёт прогон, `src/` и `verification/` не менять.
 2. **Эталон идентичности f2145ad — разрешён пользователем 23.12.2026** (одна временная копия, один прогон, удаление):
-   `REF=<scratchpad>/ref_f2145ad scripts/make_ident_ref.sh reference` после B2 (память), затем удалить копию (сначала ссылки на подмодули).
-   Без эталона I1 / I2 — `NOT VERIFIED`, итог INCOMPLETE. После него: коммит эталона и
-   `check.sh --steps ident_modules,ident_xsnoctop --write-results`.
+   `REF=<scratchpad>/ref_f2145ad scripts/make_ident_ref.sh reference` до кусков (память), затем удалить копию (сначала ссылки на подмодули).
+   Без эталона I1 / I2 — `NOT VERIFIED`, итог INCOMPLETE. После него: коммит эталона; куски
+   `ident_modules`, `ident_xsnoctop` сверяются с ним сами.
 3. Новые эталонные числа — пользователю на утверждение.
 4. PDF вычитан (23.12.2026); собрать `python3 make_pdf.py ../xscore_reset_v6.pdf` в `core-reset/doc`; пакет — `core-reset/make_package.sh`.
    В PDF обязательны: красная врезка об ошибках upstream `WFIClockGate` на первой странице (есть), требования к прошивке по BEU (DESIGN 8.1).

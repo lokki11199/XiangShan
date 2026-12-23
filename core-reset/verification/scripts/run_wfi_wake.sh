@@ -131,6 +131,7 @@ one() {  # one CASE [MUTANT]: prints the result line; return 0 = as expected
 
 case "${1:-}" in
 elab) elab ;;
+rmcopy) remove_copy; git -C "$ROOT" worktree prune ;;    # the copy left by a killed run
 e4) python3 scripts/wfi_wake.py e4 "$RTL" ;;
 run) [ -n "$2" ] || { sed -n '2,16p' "$0"; exit 2; }
      one "$2" "$3"; rc=$?; [ -n "$3" ] && rm -rf "build/wfi_wake_$3"; exit $rc ;;

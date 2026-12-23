@@ -24,6 +24,8 @@
 # only the prove.
 # PROVE_TIMEOUT (default 3600 s): wall-clock limit of every prove; a timeout is an unexpected result (TIMEOUT).
 # Exit code = number of unexpected results.
+# To run a part (f k): FORMAL_PARTS = list of prove cover mutants (default: all), FORMAL_MUTS=a-b: mutants a..b of
+# the list of the configuration.
 # Result lines (parsed by doc/results.py):
 #   design prove rstCycles=16 (abc pdr, unbounded): PASS  (12.3 sec)
 #   adapters prove (abc pdr, unbounded): PASS  (4.1 sec)
@@ -114,17 +116,19 @@ mutant_run() {
   [ "$r" = FAIL ] || fails=$((fails+1))
 }
 
+part() { [ -z "$FORMAL_PARTS" ] || case " $FORMAL_PARTS " in *" $1 "*) return 0;; *) return 1;; esac; }
 run_cfg() {  # run_cfg CFG
   local c=$1 D R RD D16 n k m r cov ok f
   D=$(cfgdefs $c)
   echo "=== configuration $c: $(cfgname $c)${D:+ (-D $D)}"
-  for R in $([ -n "$QUICK" ] && echo 16 || echo 100 16); do
+  for R in $(part prove && { [ -n "$QUICK" ] && echo 16 || echo 100 16; }); do
     RD=$D; [ $R = 16 ] && RD="$D RST16"
     mk ${c}_prove$R "$RD" prove; r=$(proveit ${c}_prove$R)
     echo "design prove rstCycles=$R (abc pdr, unbounded): $r  ($(ptime ${c}_prove$R))"; [ "$r" = PASS ] || fails=$((fails+1))
   done
   D16="$D RST16"
   [ -n "$QUICK" ] && return
+  if part cover; then
   echo "design      bmc: not run (the unbounded proofs with abc pdr cover every depth; the assumptions are shown satisfiable by the covers reached)"
   if [ "${COVER_ENGINE:-assert}" = assert ]; then
     # covers as assertions (abc pdr): FAIL = the cover is reached
@@ -141,7 +145,14 @@ run_cfg() {  # run_cfg CFG
     cov=$(grep "engine_0: ##.*Reached cover statement" ${c}_cover/logfile.txt | sed 's/.*in step \([0-9]*\) at fv_boundary: \(.*\)/\2 step \1/')
     echo "design      cover : $r ($(echo "$cov" | grep -c step) reached: $(echo "$cov" | tr '\n' ',' ))"; [ "$r" = PASS ] || fails=$((fails+1))
   fi
-  for m in $(mutants $c); do mutant_run $c "$D16" $m 60 ""; done
+  fi
+  part mutants || return 0
+  local i=0
+  for m in $(mutants $c); do
+    i=$((i+1))
+    [ -z "$FORMAL_MUTS" ] || { [ $i -ge ${FORMAL_MUTS%-*} ] && [ $i -le ${FORMAL_MUTS#*-} ]; } || continue
+    mutant_run $c "$D16" $m 60 ""
+  done
 }
 
 run_adapters() {

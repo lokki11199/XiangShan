@@ -77,10 +77,11 @@ one() {  # one CFG MUTANT SEED: prints the result line; return 0 = as expected, 
 
 if [ "$1" = all ]; then
   runs=0; pass=0; mruns=0; caught=0; skip=0; rc=0
-  for c in full keep; do runs=$((runs+1)); one $c "" "$2" && pass=$((pass+1)); done
+  cfgs=${TILE_CFGS:-full keep}      # TILE_CFGS: only these configurations
+  for c in $cfgs; do runs=$((runs+1)); one $c "" "$2" && pass=$((pass+1)); done
   run_m() { mruns=$((mruns+1)); one "$1" "$2" "$3"; rc=$?; [ $rc = 0 ] && caught=$((caught+1)); [ $rc = 3 ] && skip=$((skip+1)); }
-  for c in full keep; do for m in TM1 TM2 TM4 TM7 TM8 TM9; do run_m $c $m "$2"; done; done
-  run_m keep TM3 "$2"
+  for c in $cfgs; do for m in TM1 TM2 TM4 TM7 TM8 TM9; do run_m $c $m "$2"; done; done
+  case " $cfgs " in *" keep "*) run_m keep TM3 "$2";; esac
   n=$((runs-pass + mruns-caught))
   echo "tile_iso: runs=$runs pass=$pass fail=$((runs-pass)) mutant-runs=$mruns caught=$caught skipped=$skip"
   echo "tile_iso: $n unexpected"

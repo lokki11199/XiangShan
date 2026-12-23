@@ -14,6 +14,8 @@
 #   JOBS=n           simulations in parallel (default 3); the order of the output lines does not depend on it
 #   RESUME=<file>    a run already listed in this earlier results file is not repeated (its line is copied)
 #   SKIP_DESIGN=1 / SKIP_MUTANTS=1: only the other half
+#   REG_GROUPS=a-b   only the groups a..b (a group = one set of defines, numbered in the order of this file: 1, 2
+#                    are the design runs); the outputs of all the ranges concatenate to the full output
 # Every core-side model drives random outputs for 1..4 cycles after the core reset is asserted (reset domain
 # crossing); the isolation must hide them.
 # One Verilator build at a time: all runs of one set of defines are queued, built once, then run in parallel.
@@ -38,7 +40,10 @@ one() {  # DEFINES KEY SCEN SEED PLUSARGS
   R=$(echo "$R" | tr '\n' ' ' | cut -c1-300)
   echo "$2 $mark$R"
 }
+GRP=0
+group_on() { [ -z "$REG_GROUPS" ] || { [ $GRP -ge ${REG_GROUPS%-*} ] && [ $GRP -le ${REG_GROUPS#*-} ]; }; }
 flush() {  # DEFINES: build once, run the queued runs in parallel, print their lines in queue order
+  GRP=$((GRP+1)); group_on || { Q=(); return; }
   local D=$1 built="" K S SEED P E F FILES=()
   for E in "${Q[@]}"; do
     IFS='|' read -r K S SEED P <<< "$E"
@@ -61,7 +66,7 @@ mut() {  # CFG MUTANT "SCEN..." [SEEDS]: the mutant on each listed scenario, see
 rare() {  # CFG MUTANT: scen:seed list from scripts/rare_seeds.txt
   local C=$1 M=$2 L P N; N=$(cfgname "$C")
   L=$(awk -v c="$N" -v m="$M" '$1 == c && $2 == m { for (i = 3; i <= NF; i++) printf "%s ", $i }' $RARE 2>/dev/null)
-  if [ -z "$L" ]; then echo "CFG=$N MUTANT=$M : SKIPPED (no entry in $RARE, run scripts/seedsearch.sh)"; return; fi
+  if [ -z "$L" ]; then GRP=$((GRP+1)); group_on && echo "CFG=$N MUTANT=$M : SKIPPED (no entry in $RARE, run scripts/seedsearch.sh)"; return; fi
   for P in $L; do run "$C" ${P%%:*} ${P##*:} $M; done
   flush "$C${C:++}$M"
 }
