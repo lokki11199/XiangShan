@@ -1,0 +1,21 @@
+#unit: rtl_dcache_full_mut2
+#status: PASS
+#seconds: 77
+#time: 2026-12-23T03:41:32Z
+#head: f4a1d6f46
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: d30596e63fa1c544b2a415efa6925f07180d9053
+#detail: runs=0 pass=0 mutant-runs=12 caught=12
+===== FILE mutants.txt
+RTL CFG=FULL CASE=D7 SEED=1 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=FULL CASE=D7 SEED=2 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=FULL CASE=D7 SEED=3 CTRL=model+CTRL_MUTANT_NO_MISS_WAIT : RESULT: FAIL ERROR ERROR K2: sDrain entered with a request of the core unanswered: store=1 amo=0 cmo=0 [cycle 303 phase 2]
+RTL CFG=FULL CASE=D1 SEED=1 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=FULL CASE=D1 SEED=2 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=FULL CASE=D1 SEED=3 CTRL=model+CTRL_MUTANT_NO_ISO_LEAD : RESULT: FAIL ERROR K9 [2955] %Error: cr_ctl_models.sv:281: Assertion failed in dcache_tb.ctl: [2955] CoreResetCtrl: XSCore reset without an isolation lead
+RTL CFG=FULL CASE=D13 SEED=1 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=FULL CASE=D13 SEED=2 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=FULL CASE=D13 SEED=3 CTRL=model+CTRL_MUTANT_BLOCK_DROPPED_IN_ISO : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 421 phase 3]
+RTL CFG=FULL CASE=D13 SEED=1 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=FULL CASE=D13 SEED=2 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
+RTL CFG=FULL CASE=D13 SEED=3 CTRL=model+WIRE_NO_BLOCK : RESULT: FAIL ERROR ERROR K4: a store / atomic / CMO was accepted while the DCache must be blocked [cycle 418 phase 1]
