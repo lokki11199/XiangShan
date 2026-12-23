@@ -1,0 +1,21 @@
+#unit: rtl_dcache_full_mut1
+#status: PASS
+#seconds: 37
+#time: 2026-12-23T03:40:12Z
+#head: f1bed1e37
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: d30596e63fa1c544b2a415efa6925f07180d9053
+#detail: runs=0 pass=0 mutant-runs=12 caught=12
+===== FILE mutants.txt
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_NO_DRAIN : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=2 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D8 SEED=3 CTRL=model+CTRL_MUTANT_STALE_QUIET : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D9 SEED=1 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D9 SEED=2 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D9 SEED=3 CTRL=model+CTRL_MUTANT_LATE_HOLDB : RESULT: FAIL ERROR K9 [3005] %Error: cr_ctl_models.sv:282: Assertion failed in dcache_tb.ctl: [3005] CoreResetCtrl: TileLink traffic while XSCore is isolated
+RTL CFG=FULL CASE=D15 SEED=1 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=FULL CASE=D15 SEED=2 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
+RTL CFG=FULL CASE=D15 SEED=3 CTRL=model+CTRL_MUTANT_NO_L1_IDLE : RESULT: FAIL ERROR ERROR K2: isolation after a decision without missIdle=1 idle=0 quiet=1 [cycle 378 phase 3]
