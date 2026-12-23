@@ -1,0 +1,38 @@
+#unit: cl2_release
+#status: PASS
+#seconds: 53
+#time: 2026-12-23T03:45:28Z
+#head: 5de2afc1b
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 954904c9e850b7a11163f770048b3220eab7e846
+#detail: cl2_release: runs=24 pass=24 fail=0 mutant-runs=4 caught=4 skipped=0
+===== FILE results_cl2.txt
+CL2 CFG=reduced CASE=Q1 SEED=1 : RESULT: PASS releases_held=1 max_ack_latency=6 snoops=1 probe_acks=1 min_mshr_q3=0 cycles=796
+CL2 CFG=reduced CASE=Q2 SEED=1 : RESULT: PASS releases_held=1 max_ack_latency=6 snoops=1 probe_acks=1 min_mshr_q3=0 cycles=839
+CL2 CFG=reduced CASE=Q3 SEED=1 : RESULT: PASS releases_held=2 max_ack_latency=6 snoops=16 probe_acks=16 min_mshr_q3=16 cycles=1539
+CL2 CFG=reduced CASE=Q4 SEED=1 : RESULT: PASS releases_held=1 max_ack_latency=6 snoops=0 probe_acks=2 min_mshr_q3=0 cycles=1413
+CL2 CFG=reduced CASE=Q5 SEED=1 : RESULT: PASS releases_held=13 max_ack_latency=6 snoops=23 probe_acks=31 min_mshr_q3=16 cycles=9934
+CL2 CFG=reduced CASE=Q5 SEED=2 : RESULT: PASS releases_held=17 max_ack_latency=6 snoops=84 probe_acks=90 min_mshr_q3=16 cycles=13626
+CL2 CFG=reduced CASE=Q5 SEED=3 : RESULT: PASS releases_held=16 max_ack_latency=6 snoops=71 probe_acks=73 min_mshr_q3=16 cycles=10996
+CL2 CFG=reduced CASE=Q5 SEED=4 : RESULT: PASS releases_held=15 max_ack_latency=6 snoops=55 probe_acks=59 min_mshr_q3=16 cycles=10944
+CL2 CFG=reduced CASE=Q5 SEED=5 : RESULT: PASS releases_held=14 max_ack_latency=6 snoops=38 probe_acks=46 min_mshr_q3=16 cycles=11021
+CL2 CFG=reduced CASE=Q5 SEED=6 : RESULT: PASS releases_held=13 max_ack_latency=6 snoops=23 probe_acks=31 min_mshr_q3=16 cycles=9957
+CL2 CFG=reduced CASE=Q5 SEED=7 : RESULT: PASS releases_held=17 max_ack_latency=6 snoops=81 probe_acks=93 min_mshr_q3=16 cycles=16088
+CL2 CFG=reduced CASE=Q5 SEED=8 : RESULT: PASS releases_held=14 max_ack_latency=6 snoops=38 probe_acks=46 min_mshr_q3=16 cycles=10960
+CL2 CFG=reduced CASE=Q5 SEED=9 : RESULT: PASS releases_held=13 max_ack_latency=6 snoops=23 probe_acks=31 min_mshr_q3=16 cycles=9875
+CL2 CFG=reduced CASE=Q5 SEED=10 : RESULT: PASS releases_held=14 max_ack_latency=6 snoops=40 probe_acks=44 min_mshr_q3=16 cycles=9679
+CL2 CFG=reduced CASE=Q5 SEED=11 : RESULT: PASS releases_held=12 max_ack_latency=6 snoops=10 probe_acks=14 min_mshr_q3=0 cycles=7235
+CL2 CFG=reduced CASE=Q5 SEED=12 : RESULT: PASS releases_held=14 max_ack_latency=6 snoops=39 probe_acks=45 min_mshr_q3=16 cycles=10499
+CL2 CFG=reduced CASE=Q5 SEED=13 : RESULT: PASS releases_held=15 max_ack_latency=6 snoops=51 probe_acks=63 min_mshr_q3=16 cycles=13741
+CL2 CFG=reduced CASE=Q5 SEED=14 : RESULT: PASS releases_held=15 max_ack_latency=6 snoops=54 probe_acks=60 min_mshr_q3=16 cycles=11362
+CL2 CFG=reduced CASE=Q5 SEED=15 : RESULT: PASS releases_held=13 max_ack_latency=6 snoops=27 probe_acks=27 min_mshr_q3=16 cycles=6914
+CL2 CFG=reduced CASE=Q5 SEED=16 : RESULT: PASS releases_held=14 max_ack_latency=6 snoops=39 probe_acks=45 min_mshr_q3=16 cycles=10095
+CL2 CFG=reduced CASE=Q5 SEED=17 : RESULT: PASS releases_held=16 max_ack_latency=6 snoops=70 probe_acks=74 min_mshr_q3=16 cycles=11687
+CL2 CFG=reduced CASE=Q5 SEED=18 : RESULT: PASS releases_held=16 max_ack_latency=6 snoops=69 probe_acks=75 min_mshr_q3=16 cycles=12887
+CL2 CFG=reduced CASE=Q5 SEED=19 : RESULT: PASS releases_held=16 max_ack_latency=6 snoops=71 probe_acks=73 min_mshr_q3=16 cycles=10794
+CL2 CFG=reduced CASE=Q5 SEED=20 : RESULT: PASS releases_held=14 max_ack_latency=6 snoops=41 probe_acks=43 min_mshr_q3=16 cycles=8580
+CL2 CFG=reduced CASE=Q1 SEED=1 MUTANT=FAULT_HOLD_C : RESULT: FAIL ERROR cycle 975: no ReleaseAck: the Release of line 0000000002000023 was not even taken in 500 cycles (b_ready=0)
+CL2 CFG=reduced CASE=Q2 SEED=1 MUTANT=FAULT_HOLD_C : RESULT: FAIL ERROR cycle 1015: no ReleaseAck: the Release of line 0000000002000045 was not even taken in 500 cycles (b_ready=0)
+CL2 CFG=reduced CASE=Q3 SEED=1 MUTANT=FAULT_HOLD_C : RESULT: FAIL ERROR cycle 1662: no ReleaseAck: the Release of line 0000000002000020 was not even taken in 500 cycles (b_ready=0)
+CL2 CFG=reduced CASE=Q4 SEED=1 MUTANT=FAULT_HOLD_C : RESULT: FAIL ERROR cycle 1376: no ReleaseAck: the Release of line 0000000002000029 was not even taken in 500 cycles (b_ready=0)
+cl2_release: runs=24 pass=24 fail=0 mutant-runs=4 caught=4 skipped=0
