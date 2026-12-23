@@ -1,0 +1,14 @@
+#unit: formal_f_cover
+#status: PASS
+#seconds: 103
+#time: 2026-12-23T02:48:46Z
+#head: 9dab7d49b
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration f: FULL
+design      bmc: not run (the unbounded proofs with abc pdr cover every depth; the assumptions are shown satisfiable by the covers reached)
+design      cover (as assert, abc pdr; step = length of the trace found by pdr, not necessarily the shortest): PASS (14 reached: C1 step 8, C2 step 9, C4 step 27, C5 step 27, C6 step 54, C7 step 28, C8 step 28, C9 step 35, C10 step 45, C11 step 27, C12 step 27, C13 step 31, C15 step 6, C16 step 45,)
+formal: 0 unexpected result(s)
