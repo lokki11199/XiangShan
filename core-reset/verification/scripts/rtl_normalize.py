@@ -12,7 +12,10 @@ What is hashed per file (*.sv, *.v, *.svh, *.conf; not *.fir, *.anno.json, filel
   2. `Name.scala:12` and `Name.scala:12:3` become `Name.scala:N` (assert and printf messages);
   3. in CommitIDModule*.sv and PrintCommitIDModule*.sv every sized hex literal becomes <CONST> (the commit SHA and
      the dirty flag of the build are in there); in every file the values of the wires gitCommitSHA and gitDirty
-     (NewCSR keeps both, NewCSR.scala:317-320) become <CONST> as well;
+     (NewCSR keeps both, NewCSR.scala:317-320) become <CONST> as well. firtool groups the constant wires by value,
+     so the place of gitDirty depends on the flag: `wire gitDirty = 1'h0;` is inside the run of adjacent
+     `wire <name> = 1'h0;` declarations, `= 1'h1` comes right after it. Before the replacement a gitDirty of 0 is
+     therefore moved behind the declarations of that run; no other line changes or moves;
   4. empty lines and trailing blanks are dropped.
 Manifest: one line `sha256  relative/path` per file in sorted order, last line `TOTAL <sha256 of the lines above>
 files=N`. The RTL itself is not stored; two manifests are compared by TOTAL, and by lines when TOTAL differs.
@@ -28,6 +31,10 @@ HEX_LIT = re.compile(r"\d+'h[0-9a-fA-F_]+")
 # NewCSR keeps the commit SHA and the dirty flag of the build as wires (NewCSR.scala:317-320, dontTouch):
 # `wire [39:0] gitCommitSHA = 40'h...;`, `wire gitDirty = 1'h0;`
 GIT_WIRE = re.compile(r"\b(gitCommitSHA|gitDirty)(\s*=\s*)\d+'h[0-9a-fA-F_]+")
+# one `wire <name> = 1'h0;` declaration, possibly wrapped after `=`; blank lines (removed comments) may precede it
+_ZERO = r"(?:[ \t]*\n)*[ \t]*wire\s+\w+\s*=\s*1'h0;[ \t]*\n"
+# a clean gitDirty and the declarations of its run that follow it (rule 3 of the header)
+DIRTY_ZERO = re.compile(r"^([ \t]*wire\s+gitDirty\s*=\s*1'h0;[ \t]*\n)((?:%s)*)" % _ZERO, re.M)
 
 
 def strip_comments(text):
@@ -62,6 +69,7 @@ def normalise(path, text):
     base = os.path.basename(path)
     if base.startswith("CommitIDModule") or base.startswith("PrintCommitIDModule"):
         text = HEX_LIT.sub("<CONST>", text)
+    text = DIRTY_ZERO.sub(r"\2\1", text)
     text = GIT_WIRE.sub(r"\1\2<CONST>", text)
     lines = [ln.rstrip() for ln in text.splitlines()]
     return "\n".join(ln for ln in lines if ln) + "\n"
