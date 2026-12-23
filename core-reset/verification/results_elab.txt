@@ -1,16 +1,9 @@
-# results_elab.txt (check.sh elab_noc format, TESTPLAN 8.2), written from the runs of the stage 7-9 executor (not by check.sh):
-#   2026-12-22T20:03Z..20:49Z, HEAD 1e476bf71 (full) and 8c6d70ff5 (keep, off), src/ unchanged between them,
-#     base f2145ad, firtool 18.0.0 (LLVM 18.0.0git, ~/.cache/llvm-firtool).
-#     make verilog CONFIG=XSNoCTopConfig [YAML_CONFIG=elab/xsnoctop_<cfg>.yml] JVM_XMX=7G FIRTOOL=/bin/false, then firtool
-#     alone on XSTop.fir with the options of check.sh; one configuration after the other. Run order full, keep, off.
-#     A DCache bench of another executor ran at the same time, the times include that load. Peak RSS of the largest
-#     process: Chisel 7.8 / 7.8 / 7.9 GB, firtool 7.9 / 8.1 / 8.1 GB (off / full / keep).
-#   identity: no lines, the reference of f2145ad is not taken yet.
-#   compile and the module elaboration are not part of these runs: see the check.sh steps compile / elab_modules.
-elab XSNoCTop off: PASS (Chisel 4:41, firtool 9:16, 1729 files)
+# run_units.sh, HEAD eda3afadd, 2026-12-23T04:53:13Z, firtool LLVM (http://llvm.org/):
+elab XSNoCTop off: PASS (Chisel 2:56, firtool 5:24, 1729 files)
 structural off: OK
-elab XSNoCTop full: PASS (Chisel 3:48, firtool 8:26, 1737 files)
+elab XSNoCTop full: PASS (Chisel 2:41, firtool 5:06, 1737 files)
 structural full: OK
-elab XSNoCTop keep: PASS (Chisel 3:53, firtool 9:25, 1737 files)
+elab XSNoCTop keep: PASS (Chisel 2:41, firtool 4:55, 1737 files)
 structural keep: OK
-identity dcache (module bench, HEAD b0fc7fff6): NOT VERIFIED: no reference of f2145ad
+identity dcache (module bench, EnableCoreReset=false vs f2145ad, HEAD 97bc30b28): IDENTICAL (files=1, total 6d57ec6fa271)
+identity xsnoctop (XSNoCTop, EnableCoreReset=false vs f2145ad, HEAD 40d101531): IDENTICAL (files=1730, total 0db8d45d0a68)
