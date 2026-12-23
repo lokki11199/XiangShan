@@ -1,0 +1,19 @@
+#unit: formal_k_mut3
+#status: PASS
+#seconds: 6
+#time: 2026-12-23T03:34:33Z
+#head: be831dc55
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration k: KEEP (-D CFG_KEEP)
+GATE_MUTANT_NO_HOLDB             bmc : FAIL at cycle 3  P18_b_held_from_first_drain_cycle 
+GATE_MUTANT_NO_ISO_A             bmc : FAIL at cycle 4  P15_isolation_tile_side 
+GATE_MUTANT_NO_ISO_B             bmc : FAIL at cycle 4  P15_isolation_core_side P17_b_closed_when_isolated P3_no_probe_to_reset 
+GATE_MUTANT_NO_ISO_C             bmc : FAIL at cycle 4  P15_isolation_tile_side 
+GATE_MUTANT_NO_ISO_D             bmc : FAIL at cycle 4  P15_isolation_core_side P15_isolation_tile_side 
+GATE_MUTANT_NO_ISO_E             bmc : FAIL at cycle 4  P15_isolation_tile_side 
+CTRL_MUTANT_LATE_FREEZE          bmc : FAIL at cycle 4  P24_freeze_is_isolate 
+formal: 0 unexpected result(s)
