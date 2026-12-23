@@ -1,0 +1,8 @@
+#unit: compile
+#status: PASS
+#seconds: 8
+#time: 2026-12-23T01:36:39Z
+#head: 0fac86251
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: aaad7cdfdd06d670b1ad57807c05968ae2aa450e
+#detail: xiangshan.compile OK
