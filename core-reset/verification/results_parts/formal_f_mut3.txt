@@ -1,0 +1,21 @@
+#unit: formal_f_mut3
+#status: PASS
+#seconds: 8
+#time: 2026-12-23T03:11:11Z
+#head: f92c067ac
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: 9df199f207ca13ba4362c77d73e98e0bf8e1059e
+#detail: formal: 0 unexpected result(s)
+===== FILE formal.txt
+tools: Yosys 0.70 , abc pdr, smtbmc yices
+=== configuration f: FULL
+GATE_MUTANT_NO_HOLDB             bmc : FAIL at cycle 3  P18_b_held_from_first_drain_cycle 
+GATE_MUTANT_NO_ISO_A             bmc : FAIL at cycle 4  P15_isolation_tile_side 
+GATE_MUTANT_NO_ISO_B             bmc : FAIL at cycle 4  P15_isolation_core_side P17_b_closed_when_isolated P3_no_probe_to_reset P8N_taken_at_once 
+GATE_MUTANT_NO_ISO_C             bmc : FAIL at cycle 4  P15_isolation_tile_side 
+GATE_MUTANT_NO_ISO_D             bmc : FAIL at cycle 4  P15_isolation_core_side P15_isolation_tile_side 
+GATE_MUTANT_NO_ISO_E             bmc : FAIL at cycle 4  P15_isolation_tile_side 
+GATE_MUTANT_NO_ACKB              bmc : FAIL at cycle 4  P8N_taken_at_once 
+GATE_MUTANT_ACK_PARAM            bmc : FAIL at cycle 5  P12_ack_is_NtoN 
+GATE_MUTANT_ACK_IN_DRAIN         bmc : FAIL at cycle 3  P12_take_only_isolated P18_b_held_from_first_drain_cycle P8N_not_taken_in_drain 
+formal: 0 unexpected result(s)
