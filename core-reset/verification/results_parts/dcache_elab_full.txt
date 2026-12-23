@@ -1,0 +1,8 @@
+#unit: dcache_elab_full
+#status: PASS
+#seconds: 1008
+#time: 2026-12-23T02:01:36Z
+#head: dbb3eb24e
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: f41481ad466c5d8f5ce8e0ecff06329c57ea2744
+#detail: DCache benches full elaborated
