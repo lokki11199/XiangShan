@@ -1,0 +1,39 @@
+#unit: rtl_dcache_full_d3r
+#status: PASS
+#seconds: 18
+#time: 2026-12-23T03:39:05Z
+#head: 72f5819df
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: d30596e63fa1c544b2a415efa6925f07180d9053
+#detail: runs=30 pass=30 mutant-runs=0 caught=0
+===== FILE design.txt
+RTL CFG=FULL CASE=D1 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1539 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D2 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=3 sram-in-iso=0 cycles=1500 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D3 SEED=3 CTRL=rtl : RESULT: PASS  probes=3 gate-acks=3 lost-dirty=3 foreign=0 sram-in-iso=0 cycles=1509 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D4 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1116 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D5 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1097 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D6 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=1 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=1291 seqs=3 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=324
+RTL CFG=FULL CASE=D7 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1137 seqs=2 b2b=0 loads=0/0 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D8 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=842 seqs=2 b2b=0 loads=1/24 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D9 SEED=3 CTRL=rtl : RESULT: PASS  probes=7 gate-acks=7 lost-dirty=2 foreign=0 sram-in-iso=0 cycles=1693 seqs=4 b2b=0 loads=2/5 loads-iso=0 tag-init-iso=432
+RTL CFG=FULL CASE=D10 SEED=3 CTRL=rtl : RESULT: PASS  probes=13 gate-acks=13 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=3515 seqs=8 b2b=0 loads=4/42 loads-iso=0 tag-init-iso=864
+RTL CFG=FULL CASE=D11 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1367 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D12 SEED=3 CTRL=rtl : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=1964 seqs=4 b2b=3 loads=0/4 loads-iso=0 tag-init-iso=747
+RTL CFG=FULL CASE=D13 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=5 foreign=0 sram-in-iso=3 cycles=856 seqs=1 b2b=0 loads=64/3 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D14 SEED=3 CTRL=rtl : RESULT: PASS  probes=39 gate-acks=7 lost-dirty=1 foreign=0 sram-in-iso=0 cycles=1042 seqs=1 b2b=0 loads=0/2 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=D15 SEED=3 CTRL=rtl : RESULT: PASS  probes=4 gate-acks=4 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1425 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D16 SEED=3 CTRL=rtl : RESULT: PASS  probes=6 gate-acks=6 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=1417 seqs=2 b2b=0 loads=0/6 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=R SEED=1 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=8 lost-dirty=13 foreign=3 sram-in-iso=0 cycles=2717 seqs=5 b2b=0 loads=0/15 loads-iso=0 tag-init-iso=598
+RTL CFG=FULL CASE=R SEED=2 CTRL=rtl : RESULT: PASS  probes=16 gate-acks=12 lost-dirty=13 foreign=2 sram-in-iso=0 cycles=3552 seqs=5 b2b=1 loads=0/14 loads-iso=0 tag-init-iso=718
+RTL CFG=FULL CASE=R SEED=3 CTRL=rtl : RESULT: PASS  probes=21 gate-acks=17 lost-dirty=10 foreign=0 sram-in-iso=2 cycles=3427 seqs=5 b2b=1 loads=1/22 loads-iso=0 tag-init-iso=644
+RTL CFG=FULL CASE=R SEED=4 CTRL=rtl : RESULT: PASS  probes=25 gate-acks=21 lost-dirty=17 foreign=1 sram-in-iso=0 cycles=3224 seqs=4 b2b=3 loads=1/13 loads-iso=0 tag-init-iso=745
+RTL CFG=FULL CASE=R SEED=5 CTRL=rtl : RESULT: PASS  probes=9 gate-acks=8 lost-dirty=10 foreign=2 sram-in-iso=0 cycles=2584 seqs=3 b2b=3 loads=1/8 loads-iso=0 tag-init-iso=686
+RTL CFG=FULL CASE=R SEED=6 CTRL=rtl : RESULT: PASS  probes=11 gate-acks=6 lost-dirty=11 foreign=3 sram-in-iso=0 cycles=2791 seqs=5 b2b=0 loads=4/22 loads-iso=0 tag-init-iso=541
+RTL CFG=FULL CASE=R SEED=7 CTRL=rtl : RESULT: PASS  probes=23 gate-acks=20 lost-dirty=24 foreign=6 sram-in-iso=2 cycles=4096 seqs=6 b2b=1 loads=3/18 loads-iso=0 tag-init-iso=751
+RTL CFG=FULL CASE=R SEED=8 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=8 lost-dirty=12 foreign=1 sram-in-iso=0 cycles=3032 seqs=5 b2b=2 loads=1/21 loads-iso=0 tag-init-iso=745
+RTL CFG=FULL CASE=R SEED=9 CTRL=rtl : RESULT: PASS  probes=8 gate-acks=6 lost-dirty=8 foreign=0 sram-in-iso=0 cycles=2657 seqs=4 b2b=2 loads=0/20 loads-iso=0 tag-init-iso=704
+RTL CFG=FULL CASE=R SEED=10 CTRL=rtl : RESULT: PASS  probes=18 gate-acks=16 lost-dirty=11 foreign=3 sram-in-iso=0 cycles=3429 seqs=5 b2b=2 loads=1/17 loads-iso=0 tag-init-iso=750
+RTL CFG=FULL CASE=D8 SEED=1 CTRL=model : RESULT: PASS  probes=2 gate-acks=0 lost-dirty=0 foreign=0 sram-in-iso=0 cycles=836 seqs=2 b2b=0 loads=1/26 loads-iso=0 tag-init-iso=216
+RTL CFG=FULL CASE=D12 SEED=1 CTRL=model : RESULT: PASS  probes=2 gate-acks=2 lost-dirty=4 foreign=0 sram-in-iso=0 cycles=1964 seqs=4 b2b=3 loads=0/4 loads-iso=0 tag-init-iso=747
+RTL CFG=FULL CASE=D14 SEED=1 CTRL=model : RESULT: PASS  probes=39 gate-acks=7 lost-dirty=1 foreign=0 sram-in-iso=0 cycles=1042 seqs=1 b2b=0 loads=0/2 loads-iso=0 tag-init-iso=108
+RTL CFG=FULL CASE=R SEED=1 CTRL=model : RESULT: PASS  probes=8 gate-acks=8 lost-dirty=13 foreign=3 sram-in-iso=0 cycles=2717 seqs=5 b2b=0 loads=0/15 loads-iso=0 tag-init-iso=598
