@@ -1,0 +1,8 @@
+#unit: elab_gates
+#status: PASS
+#seconds: 17
+#time: 2026-12-23T01:36:59Z
+#head: 9e6d0ab8e
+#src: 6068c37f210f672c81e3b759a38fb60d882f9b3c
+#hash: a779457624e90cf63eb164ce9a3073cf084bb797
+#detail: 4 modules elaborated, rtl/ current
