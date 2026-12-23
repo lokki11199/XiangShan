@@ -1,0 +1,154 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="seq_keep" name="seq_keep">
+    <mxGraphModel grid="1" gridSize="1" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="964" pageHeight="732" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c14" value="Последовательность KEEP (CoreResetKeepL1 = true)" style="text;html=1;fontFamily=Arial;fontSize=14.8;fontColor=#1f2328;fontStyle=1;align=center;verticalAlign=middle;spacing=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="254.29" y="8.46" width="455.2" height="20.72" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;Debug Module / кластер&lt;/b&gt;" style="shape=umlLifeline;perimeter=lifelinePerimeter;size=36;container=0;collapsible=0;dropTarget=0;recursiveResize=0;lifelineDashed=1;lifelineColor=#6b7280;dashPattern=2.5 2.5;html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6eefb;strokeColor=#2a5db0;strokeWidth=1.6;fontFamily=Arial;fontSize=12.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="18" y="44" width="184" height="676" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;b&gt;CoreResetCtrl&lt;/b&gt;" style="shape=umlLifeline;perimeter=lifelinePerimeter;size=36;container=0;collapsible=0;dropTarget=0;recursiveResize=0;lifelineDashed=1;lifelineColor=#6b7280;dashPattern=2.5 2.5;html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6eefb;strokeColor=#2a5db0;strokeWidth=1.6;fontFamily=Arial;fontSize=12.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="203.94" y="44" width="184" height="676" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;b&gt;DCache (L1D)&lt;/b&gt;" style="shape=umlLifeline;perimeter=lifelinePerimeter;size=36;container=0;collapsible=0;dropTarget=0;recursiveResize=0;lifelineDashed=1;lifelineColor=#6b7280;dashPattern=2.5 2.5;html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6eefb;strokeColor=#2a5db0;strokeWidth=1.6;fontFamily=Arial;fontSize=12.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="389.89" y="44" width="184" height="676" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="&lt;b&gt;гейты&lt;/b&gt;" style="shape=umlLifeline;perimeter=lifelinePerimeter;size=36;container=0;collapsible=0;dropTarget=0;recursiveResize=0;lifelineDashed=1;lifelineColor=#6b7280;dashPattern=2.5 2.5;html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6eefb;strokeColor=#2a5db0;strokeWidth=1.6;fontFamily=Arial;fontSize=12.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="575.83" y="44" width="184" height="676" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="&lt;b&gt;L2 / HN&lt;/b&gt;" style="shape=umlLifeline;perimeter=lifelinePerimeter;size=36;container=0;collapsible=0;dropTarget=0;recursiveResize=0;lifelineDashed=1;lifelineColor=#6b7280;dashPattern=2.5 2.5;html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6eefb;strokeColor=#2a5db0;strokeWidth=1.6;fontFamily=Arial;fontSize=12.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="761.78" y="44" width="184" height="676" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" value="&lt;b&gt;1. запрос и sQuiesce: DCache заблокирована и доводит начатое&lt;/b&gt;" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6e8eb;strokeColor=#d5d8dc;strokeWidth=1.6;fontFamily=Arial;fontSize=12.8;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="96" width="947.78" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c15" value="запрос = 1; busy = 1" style="edgeStyle=none;html=1;rounded=0;strokeColor=#2a5db0;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.13609;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.13609;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#2a5db0;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c2" target="c3" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" y="136" as="sourcePoint" />
+            <mxPoint x="295.94" y="136" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c16" value="A l1i, ptw, i_mmio, d_mmio закрыт" style="edgeStyle=none;html=1;rounded=0;strokeColor=#b3261e;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.17751;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.17751;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#b3261e;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c3" target="c5" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="295.94" y="164" as="sourcePoint" />
+            <mxPoint x="667.83" y="164" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c17" value="block: нет store, AMO, CMO, новых промахов" style="edgeStyle=none;html=1;rounded=0;strokeColor=#b3261e;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.21893;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.21893;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#b3261e;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c3" target="c4" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="295.94" y="192" as="sourcePoint" />
+            <mxPoint x="481.89" y="192" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c18" value="Probe (B открыт); Grant, ReleaseAck начатого" style="edgeStyle=none;html=1;rounded=0;strokeColor=#1f7a35;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.26036;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.26036;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#1f7a35;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c6" target="c4" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="853.78" y="220" as="sourcePoint" />
+            <mxPoint x="481.89" y="220" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c19" value="ProbeAck(Data), GrantAck, Release(Data)" style="edgeStyle=none;html=1;rounded=0;strokeColor=#1f7a35;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.30178;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.30178;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#1f7a35;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c4" target="c6" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="481.89" y="248" as="sourcePoint" />
+            <mxPoint x="853.78" y="248" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c20" value="missIdle; гейты: earlyQuiet" style="edgeStyle=none;html=1;rounded=0;strokeColor=#6b3fa0;strokeWidth=1.8;dashed=1;fixDash=1;dashPattern=4 4;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.3432;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.3432;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#6b3fa0;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c4" target="c3" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="481.89" y="276" as="sourcePoint" />
+            <mxPoint x="295.94" y="276" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c8" value="&lt;b&gt;2. sDrain: A и B l1d закрыты&lt;/b&gt;" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6e8eb;strokeColor=#d5d8dc;strokeWidth=1.6;fontFamily=Arial;fontSize=12.8;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="296" width="947.78" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" value="drain = 1" style="edgeStyle=none;html=1;rounded=0;strokeColor=#b3261e;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.43195;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.43195;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#b3261e;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c3" target="c5" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="295.94" y="336" as="sourcePoint" />
+            <mxPoint x="667.83" y="336" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c22" value="Probe предложен: не взят, ждёт" style="edgeStyle=none;html=1;rounded=0;strokeColor=#1f7a35;strokeWidth=1.8;dashed=1;fixDash=1;dashPattern=6 4;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.47337;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.47337;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#1f7a35;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c6" target="c5" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="853.78" y="364" as="sourcePoint" />
+            <mxPoint x="667.83" y="364" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c23" value="idle; гейты: gatesQuiet" style="edgeStyle=none;html=1;rounded=0;strokeColor=#6b3fa0;strokeWidth=1.8;dashed=1;fixDash=1;dashPattern=4 4;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.51479;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.51479;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#6b3fa0;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c4" target="c3" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="481.89" y="392" as="sourcePoint" />
+            <mxPoint x="295.94" y="392" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c9" value="&lt;b&gt;3. sIso: ровно один такт, изоляция есть, сброса нет&lt;/b&gt;" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6e8eb;strokeColor=#d5d8dc;strokeWidth=1.6;fontFamily=Arial;fontSize=12.8;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="412" width="947.78" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" value="isolate = 1: все каналы всех гейтов закрыты" style="edgeStyle=none;html=1;rounded=0;strokeColor=#b3261e;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.60355;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.60355;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#b3261e;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c3" target="c5" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="295.94" y="452" as="sourcePoint" />
+            <mxPoint x="667.83" y="452" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c25" value="freeze = 1: нет обращений к массивам" style="edgeStyle=none;html=1;rounded=0;strokeColor=#b3261e;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.64497;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.64497;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#b3261e;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c3" target="c4" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="295.94" y="480" as="sourcePoint" />
+            <mxPoint x="481.89" y="480" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c10" value="&lt;b&gt;4. sReset (не меньше 100 тактов и пока держат запрос)&lt;/b&gt;" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6e8eb;strokeColor=#d5d8dc;strokeWidth=1.6;fontFamily=Arial;fontSize=12.8;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="500" width="947.78" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" value="coreReset = 1; meta, error, теги целы" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#ffffff;strokeColor=#b3261e;strokeWidth=1.6;fontFamily=Arial;fontSize=11.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="171.39" y="530" width="249.1" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" value="Probe к строке L1D ждёт в L2 (снуп HN ждёт)" style="edgeStyle=none;html=1;rounded=0;strokeColor=#1f7a35;strokeWidth=1.8;dashed=1;fixDash=1;dashPattern=6 4;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.77515;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.77515;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#1f7a35;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c6" target="c5" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="853.78" y="568" as="sourcePoint" />
+            <mxPoint x="667.83" y="568" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c12" value="&lt;b&gt;5. sRelease и выход&lt;/b&gt;" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#e6e8eb;strokeColor=#d5d8dc;strokeWidth=1.6;fontFamily=Arial;fontSize=12.8;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="588" width="947.78" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" value="coreReset = 0; ждёт frontend" style="html=1;rounded=1;absoluteArcSize=1;arcSize=12;fillColor=#ffffff;strokeColor=#b3261e;strokeWidth=1.6;fontFamily=Arial;fontSize=11.4;fontColor=#1f2328;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="199.74" y="618" width="192.4" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" value="isolate = drain = 0; busy = 0" style="edgeStyle=none;html=1;rounded=0;strokeColor=#b3261e;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.90533;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.90533;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#b3261e;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c3" target="c5" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="295.94" y="656" as="sourcePoint" />
+            <mxPoint x="667.83" y="656" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c28" value="удержанный Probe доходит до DCache" style="edgeStyle=none;html=1;rounded=0;strokeColor=#1f7a35;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.94675;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.94675;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#1f7a35;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c5" target="c4" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="667.83" y="684" as="sourcePoint" />
+            <mxPoint x="481.89" y="684" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c29" value="ProbeAck(Data) из сохранённой L1D" style="edgeStyle=none;html=1;rounded=0;strokeColor=#1f7a35;strokeWidth=1.8;endArrow=block;endFill=1;endSize=3.96;startArrow=none;exitX=0.5;exitY=0.98817;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.98817;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Arial;fontSize=11.8;fontColor=#1f7a35;fontStyle=0;labelBackgroundColor=none;align=center;verticalAlign=middle;" edge="1" source="c4" target="c6" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="481.89" y="712" as="sourcePoint" />
+            <mxPoint x="853.78" y="712" as="targetPoint" />
+            <mxPoint x="0" y="-10.53" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

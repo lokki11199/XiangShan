@@ -54,18 +54,23 @@ def context():
     return C
 
 
+def story(C):
+    """the flowables of the whole document, in order (also used by make_adoc.py and check_adoc.py)"""
+    s = content_a.front(C)
+    for f in (content_a.section1, content_b.section2, content_b.section3, content_b.section4, content_c.section5,
+              content_c.section6, content_e.section7, content_e.section8, content_e.section9, content_d.section10,
+              content_e.section11):
+        s += f(C)
+    return s
+
+
 def main(argv):
     out = os.path.abspath(argv[1]) if len(argv) > 1 else DRAFT
     os.makedirs(os.path.dirname(out), exist_ok=True)
     C = context()
     title = 'Сброс XSCore без сброса L2'
     doc = Doc(out, title, title=title)
-    story = content_a.front(C)
-    for f in (content_a.section1, content_b.section2, content_b.section3, content_b.section4, content_c.section5,
-              content_c.section6, content_e.section7, content_e.section8, content_e.section9, content_d.section10,
-              content_e.section11):
-        story += f(C)
-    doc.build(story)
+    doc.build(story(C))
     print('written', out, 'pages', doc.page)
     for lv, t, p in doc.sections:
         if lv == 1:

@@ -1,7 +1,8 @@
 """Block diagrams and sequence diagrams of the document (reportlab.graphics). All text is Russian, DejaVu Sans."""
-from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String, Group
 from reportlab.lib import colors
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
+from figrec import Fig
 from pdflib import CONTENT_W
 
 F = 'DejaVu'
@@ -23,53 +24,36 @@ F_GREY = colors.HexColor('#f0f1f3')
 F_PURPLE = colors.HexColor('#efe8f8')
 
 
-class Cv:
+class Cv(Fig):
+    """figrec.Fig with the defaults of the block and sequence diagrams"""
+
     def __init__(self, w, h):
-        self.d = Drawing(w, h)
+        super().__init__(w, h)
         self.w, self.h = w, h
 
-    def text(self, x, y, s, fs=7, anchor='start', color=INK, bold=False, font=None):
-        self.d.add(String(x, y, s, fontName=font or (FB if bold else F), fontSize=fs, fillColor=color,
-                          textAnchor=anchor))
-
-    def lines(self, x, y, ss, fs=7, lead=None, anchor='start', color=INK, bold=False):
-        lead = lead or fs * 1.25
-        for i, s in enumerate(ss):
-            self.text(x, y - i * lead, s, fs, anchor, color, bold)
+    def text(self, x, y, s, fs=7, anchor='start', color=INK, bold=False, font=None, into=None, edge=None):
+        return self.string(x, y, s, fs, anchor, color, font or (FB if bold else F), into=into, label_of=edge)
 
     def box(self, x, y, w, h, txt='', fill=F_GREY, stroke=GREY, fs=7, bold=False, dash=None, color=INK, sw=0.8,
             top=False):
-        r = Rect(x, y, w, h, rx=3, ry=3, fillColor=fill, strokeColor=stroke, strokeWidth=sw)
-        if dash:
-            r.strokeDashArray = dash
-        self.d.add(r)
+        r = self.rect(x, y, w, h, fill, stroke, sw=sw, rx=3, dash=dash)
         if txt:
             ss = txt if isinstance(txt, list) else [txt]
             lead = fs * 1.25
             if top:
+                r['top'] = True
                 y0 = y + h - fs - 2
             else:
                 y0 = y + h / 2 + (len(ss) - 1) * lead / 2 - fs * 0.33
             for i, s in enumerate(ss):
-                self.text(x + w / 2, y0 - i * lead, s, fs, 'middle', color, bold and i == 0)
+                self.text(x + w / 2, y0 - i * lead, s, fs, 'middle', color, bold and i == 0, into=r)
+        return r
 
-    def line(self, x1, y1, x2, y2, color=GREY, w=0.8, dash=None):
-        ln = Line(x1, y1, x2, y2, strokeColor=color, strokeWidth=w)
-        if dash:
-            ln.strokeDashArray = dash
-        self.d.add(ln)
+    def line(self, x1, y1, x2, y2, color=GREY, w=0.8, dash=None, link=False):
+        return self.path([(x1, y1), (x2, y2)], color, w, dash, link=link)
 
     def arrow(self, x1, y1, x2, y2, color=GREY, w=0.9, dash=None, both=False, head=3.6):
-        import math
-        self.line(x1, y1, x2, y2, color, w, dash)
-        for (xa, ya, xb, yb) in ([(x1, y1, x2, y2)] + ([(x2, y2, x1, y1)] if both else [])):
-            ang = math.atan2(yb - ya, xb - xa)
-            for s in (+1, -1):
-                pass
-            p1 = (xb - head * math.cos(ang - 0.4), yb - head * math.sin(ang - 0.4))
-            p2 = (xb - head * math.cos(ang + 0.4), yb - head * math.sin(ang + 0.4))
-            self.d.add(Polygon([xb, yb, p1[0], p1[1], p2[0], p2[1]], fillColor=color, strokeColor=color,
-                               strokeWidth=0.3))
+        return self.path([(x1, y1), (x2, y2)], color, w, dash, start=both, end=True, head=head)
 
 
 # ------------------------------------------------------------------------------------------------ tile structure
@@ -102,8 +86,8 @@ def tile_structure():
     c.box(338, 78, 136, 50, ['CHI-порт к HN', 'кредиты, LINKACTIVE', 'сброса не видят'], fill=F_GREEN, stroke=GREEN,
           fs=6.4)
     for y in (307, 269, 231, 193, 155, 105):
-        c.arrow(142, y, gx, y, BLUE, both=True)
-    c.text(165, 109, 'ABCDE', 5.6, 'middle', BLUE)
+        a = c.arrow(142, y, gx, y, BLUE, both=True)
+    c.text(165, 109, 'ABCDE', 5.6, 'middle', BLUE, edge=a)
     c.arrow(gx + gw, 307, 330, 296, BLUE, both=True)
     c.arrow(gx + gw, 269, 330, 190, BLUE, both=True)
     c.arrow(gx + gw, 231, 330, 262, BLUE, both=True)
@@ -114,10 +98,9 @@ def tile_structure():
                            'выходы: busy, drain, isolate, coreReset',
                            'входы: req (3 синхронизатора), missIdle, idle,', 'coreInReset, earlyQuiet, gatesQuiet'],
           fill=F_RED, stroke=RED, fs=6.2, bold=True)
-    c.arrow(234, 64, 234, 76, RED, both=True)
-    c.text(240, 67, 'block, isolate ↓   quiet ↑', 5.6, 'start', RED)
-    c.arrow(96, 33, 62, 33, RED)
-    c.arrow(62, 33, 62, 70, RED)
+    a = c.arrow(234, 64, 234, 76, RED, both=True)
+    c.text(240, 67, 'block, isolate ↓   quiet ↑', 5.6, 'start', RED, edge=a)
+    c.path([(96, 33), (84, 33), (84, 70)], RED, 0.9, end=True)      # right of the label "coreReset -> ResetGen"
     c.text(4, 58, 'coreReset → ResetGen', 5.6, 'start', RED)
     c.text(4, 14, 'L1ResetIO: block, freeze ↓', 5.6, 'start', RED)
     c.text(4, 6, 'missIdle, idle ↑', 5.6, 'start', RED)
@@ -128,10 +111,9 @@ def tile_structure():
 
 
 # ------------------------------------------------------------------------------------------------ CoreResetCtrl FSM
-def _circle(c, cx, cy, n):
-    from reportlab.graphics.shapes import Circle
-    c.d.add(Circle(cx, cy, 5.2, fillColor=colors.white, strokeColor=INK, strokeWidth=0.7))
-    c.text(cx, cy - 2, str(n), 6.4, 'middle', INK, True)
+def _circle(c, cx, cy, n, edge):
+    r = c.circle(cx, cy, 5.2, colors.white, INK, 0.7, edge=edge)
+    c.text(cx, cy - 2, str(n), 6.4, 'middle', INK, True, into=r)
 
 
 def fsm_ctrl():
@@ -152,18 +134,16 @@ def fsm_ctrl():
     for x, n, sb, f in zip(xs, names, sub, fills):
         c.box(x, ytop, bw, 84, [n] + sb, fill=f, stroke=GREY, fs=6.0, bold=True, top=True)
     for i in range(5):
-        c.arrow(xs[i] + bw, ytop + 42, xs[i + 1], ytop + 42, INK, 1.0)
-        _circle(c, xs[i] + bw + gap / 2, ytop + 53, i + 1)
+        a = c.arrow(xs[i] + bw, ytop + 42, xs[i + 1], ytop + 42, INK, 1.0)
+        _circle(c, xs[i] + bw + gap / 2, ytop + 53, i + 1, a)
     yb = ytop - 14
-    c.line(xs[5] + bw / 2, ytop, xs[5] + bw / 2, yb, INK, 1.0)
-    c.line(xs[5] + bw / 2, yb, xs[0] + bw / 2, yb, INK, 1.0)
-    c.arrow(xs[0] + bw / 2, yb, xs[0] + bw / 2, ytop, INK, 1.0)
-    _circle(c, (xs[0] + xs[5] + bw) / 2 + 40, yb, 6)
+    a = c.path([(xs[5] + bw / 2, ytop), (xs[5] + bw / 2, yb), (xs[0] + bw / 2, yb), (xs[0] + bw / 2, ytop)], INK, 1.0,
+               end=True)
+    _circle(c, (xs[0] + xs[5] + bw) / 2 + 40, yb, 6, a)
     yc = ytop + 94
-    c.line(xs[5] + bw / 2, ytop + 84, xs[5] + bw / 2, yc, GREY, 0.9, [3, 2])
-    c.line(xs[5] + bw / 2, yc, xs[4] + bw / 2, yc, GREY, 0.9, [3, 2])
-    c.arrow(xs[4] + bw / 2, yc, xs[4] + bw / 2, ytop + 84, GREY, 0.9, [3, 2])
-    c.text((xs[4] + xs[5] + bw) / 2, yc + 3, '7: req в sRelease', 6.0, 'middle', GREY)
+    a = c.path([(xs[5] + bw / 2, ytop + 84), (xs[5] + bw / 2, yc), (xs[4] + bw / 2, yc), (xs[4] + bw / 2, ytop + 84)],
+               GREY, 0.9, [3, 2], end=True)
+    c.text((xs[4] + xs[5] + bw) / 2, yc + 3, '7: req в sRelease', 6.0, 'middle', GREY, edge=a)
     leg = ['1  req: busy := 1',
            '2  missIdle && earlyQuiet: у ядра нет ни одного открытого запроса A',
            '3  gatesQuiet && idle в одном такте: isolate := 1',
@@ -211,11 +191,14 @@ def phases_timeline():
     ]
     y = ylab - 22
     for label, segs in rows:
+        c.group = label
         c.text(x0 - 4, y + 5, label, 6.2, 'end')
         for a, b, t, fl in segs:
             xa, wa = xs[a][0], sum(xs[k][1] for k in range(a, b))
-            c.box(xa + 0.5, y, wa - 1, 18, t, fill=fl, stroke=LGREY, fs=5.5)
+            fs = min(5.5, 5.5 * (wa - 3) / stringWidth(t, F, 5.5))     # a long condition must stay in its block
+            c.box(xa + 0.5, y, wa - 1, 18, t, fill=fl, stroke=LGREY, fs=fs)
         y -= 24
+    c.group = None
     c.text(W / 2, 4, 'ширина столбцов условная; sReset длится не меньше rstCycles + 1 тактов и до снятия запроса', 6,
            'middle', GREY)
     return c.d
@@ -234,8 +217,8 @@ def sequence(title, parts, steps, H=None, colw=None):
     c.text(W / 2, height + 8, title, 7.4, 'middle', INK, True)
     top = height - 4
     for x, p in zip(xs, parts):
-        c.box(x - 46, top - 16, 92, 18, p, fill=F_BLUE, stroke=BLUE, fs=6.2, bold=True)
-        c.line(x, top - 16, x, 6, GREY, 0.6, [2, 2])
+        head = c.box(x - 46, top - 16, 92, 18, p, fill=F_BLUE, stroke=BLUE, fs=6.2, bold=True)
+        c.line(x, top - 16, x, 6, GREY, 0.6, [2, 2])['lifeline'] = head       # one shape in .drawio
     y = top - 26
     for s in steps:
         if s[0] == 'phase':
@@ -249,9 +232,9 @@ def sequence(title, parts, steps, H=None, colw=None):
                 x0 = min(max(xs[i] - wd / 2, 4), W - wd - 4)
                 c.box(x0, y - 8, wd, 11, t, fill=colors.white, stroke=col, fs=5.7)
             else:
-                c.arrow(xs[i], y - 2, xs[j], y - 2, col, 0.9, dash)
+                a = c.arrow(xs[i], y - 2, xs[j], y - 2, col, 0.9, dash)
                 mx = (xs[i] + xs[j]) / 2
-                c.text(mx, y + 1.2, t, 5.9, 'middle', col)
+                c.text(mx, y + 1.2, t, 5.9, 'middle', col, edge=a)
             y -= 14
         elif s[0] == 'note':
             _, i, t, fl = s
@@ -346,14 +329,17 @@ def iso_lead_timing():
     y = H - 40
     for r in rows:
         ys[r] = y
+        c.group = r
         c.text(x0 - 5, y + 3, r, 6.3, 'end')
         y -= 25
+    c.group = 'state'
     state = [(0, 2, 'sDrain', F_ORANGE), (2, 3, 'sIso', F_PURPLE), (3, 6, 'sReset', F_RED),
              (6, 9, 'sRelease', F_PURPLE), (9, 10, 'sIdle', F_GREEN)]
     for a, b, t, fl in state:
         c.box(X(a) + 0.5, ys['state'] - 3, (b - a) * cw - 1, 14, t, fill=fl, stroke=LGREY, fs=6)
 
     def lvl(r, a, b, color, lab=''):
+        c.group = r
         c.box(X(a) + 0.5, ys[r] - 1, (b - a) * cw - 1, 9, lab, fill=color, stroke=GREY, sw=0.4, fs=5.6)
     lvl('gatesQuiet && idle', 1, 2, F_GREEN, '1')
     lvl('isolate (рег.)', 2, 9, F_PURPLE, '1')
@@ -361,9 +347,13 @@ def iso_lead_timing():
     lvl('сброс внутри XSCore', 3, 8, F_ORANGE, 'асинхронно ↑ … синхронно ↓ (ResetGen)')
     lvl('coreInReset', 3, 8, F_ORANGE, '1')
     lvl('req', 0, 5, F_BLUE, '1 … 0')
+    c.group = 'gatesQuiet && idle'
     c.text(X(1) + cw / 2, ys['gatesQuiet && idle'] - 11, 'такт решения', 5.6, 'middle', GREY)
+    c.group = 'isolate (рег.)'
     c.text(X(2) + cw / 2, ys['isolate (рег.)'] - 11, 'опережение', 5.6, 'middle', GREY)
+    c.group = 'coreInReset'
     c.text(X(8) + cw / 2, ys['coreInReset'] - 11, 'coreInReset = 0', 5.6, 'middle', GREY)
+    c.group = None
     c.text(W / 2, 1, 'фронт T → T+1 ставит isolate; фронт T+1 → T+2 ставит coreReset; фронт U → U+1 снимает isolate и busy',
            6, 'middle', GREY)
     return c.d

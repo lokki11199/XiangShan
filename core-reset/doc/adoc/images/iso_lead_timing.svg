@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="430" viewBox="0 0 964 430" font-family="Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif">
+<title>iso_lead_timing</title>
+<rect width="964" height="430" fill="#ffffff"/>
+<text x="294.59" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">T-1</text>
+<polyline points="260,414 260,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="363.77" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">T</text>
+<polyline points="329.18,414 329.18,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="432.94" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">T+1</text>
+<polyline points="398.36,414 398.36,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="502.12" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">T+2</text>
+<polyline points="467.53,414 467.53,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="571.3" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">...</text>
+<polyline points="536.71,414 536.71,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="640.48" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">X</text>
+<polyline points="605.89,414 605.89,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="709.66" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">X+1</text>
+<polyline points="675.07,414 675.07,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="778.83" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">...</text>
+<polyline points="744.25,414 744.25,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="848.01" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">U</text>
+<polyline points="813.42,414 813.42,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="917.19" y="24" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">U+1</text>
+<polyline points="882.6,414 882.6,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<polyline points="951.78,414 951.78,36" fill="none" stroke="#d5d8dc" stroke-width="0.8"/>
+<text x="250" y="74" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">state</text>
+<text x="250" y="124" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">gatesQuiet &amp;&amp; idle</text>
+<text x="250" y="174" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">isolate (рег.)</text>
+<text x="250" y="224" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">coreReset (рег.)</text>
+<text x="250" y="274" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">сброс внутри XSCore</text>
+<text x="250" y="324" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">coreInReset</text>
+<text x="250" y="374" font-size="12.6" fill="#1f2328" text-anchor="end" xml:space="preserve">req</text>
+<rect x="261" y="58" width="136.36" height="28" rx="6" fill="#fff1d9" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="329.18" y="75.96" font-size="12" fill="#1f2328" text-anchor="middle" xml:space="preserve">sDrain</text>
+<rect x="399.36" y="58" width="67.18" height="28" rx="6" fill="#efe8f8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="432.94" y="75.96" font-size="12" fill="#1f2328" text-anchor="middle" xml:space="preserve">sIso</text>
+<rect x="468.53" y="58" width="205.53" height="28" rx="6" fill="#fdeaea" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="571.3" y="75.96" font-size="12" fill="#1f2328" text-anchor="middle" xml:space="preserve">sReset</text>
+<rect x="676.07" y="58" width="205.53" height="28" rx="6" fill="#efe8f8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="778.83" y="75.96" font-size="12" fill="#1f2328" text-anchor="middle" xml:space="preserve">sRelease</text>
+<rect x="883.6" y="58" width="67.18" height="28" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="917.19" y="75.96" font-size="12" fill="#1f2328" text-anchor="middle" xml:space="preserve">sIdle</text>
+<rect x="330.18" y="114" width="67.18" height="18" rx="6" fill="#e4f4e8" stroke="#6b7280" stroke-width="0.8"/>
+<text x="363.77" y="126.7" font-size="11.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">1</text>
+<rect x="399.36" y="164" width="482.25" height="18" rx="6" fill="#efe8f8" stroke="#6b7280" stroke-width="0.8"/>
+<text x="640.48" y="176.7" font-size="11.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">1</text>
+<rect x="468.53" y="214" width="205.53" height="18" rx="6" fill="#fdeaea" stroke="#6b7280" stroke-width="0.8"/>
+<text x="571.3" y="226.7" font-size="11.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">1</text>
+<rect x="468.53" y="264" width="343.89" height="18" rx="6" fill="#fff1d9" stroke="#6b7280" stroke-width="0.8"/>
+<text x="640.48" y="276.7" font-size="11.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">асинхронно ↑ … синхронно ↓ (ResetGen)</text>
+<rect x="468.53" y="314" width="343.89" height="18" rx="6" fill="#fff1d9" stroke="#6b7280" stroke-width="0.8"/>
+<text x="640.48" y="326.7" font-size="11.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">1</text>
+<rect x="261" y="364" width="343.89" height="18" rx="6" fill="#e6eefb" stroke="#6b7280" stroke-width="0.8"/>
+<text x="432.94" y="376.7" font-size="11.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">1 … 0</text>
+<text x="363.77" y="152" font-size="11.2" fill="#6b7280" text-anchor="middle" xml:space="preserve">такт решения</text>
+<text x="432.94" y="202" font-size="11.2" fill="#6b7280" text-anchor="middle" xml:space="preserve">опережение</text>
+<text x="848.01" y="352" font-size="11.2" fill="#6b7280" text-anchor="middle" xml:space="preserve">coreInReset = 0</text>
+<text x="481.89" y="428" font-size="12" fill="#6b7280" text-anchor="middle" xml:space="preserve">фронт T → T+1 ставит isolate; фронт T+1 → T+2 ставит coreReset; фронт U → U+1 снимает isolate и busy</text>
+</svg>

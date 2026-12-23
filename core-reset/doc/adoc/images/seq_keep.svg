@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="732" viewBox="0 0 964 732" font-family="Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif">
+<title>seq_keep</title>
+<rect width="964" height="732" fill="#ffffff"/>
+<text x="481.89" y="24" font-size="14.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">Последовательность KEEP (CoreResetKeepL1 = true)</text>
+<rect x="18" y="44" width="184" height="36" rx="6" fill="#e6eefb" stroke="#2a5db0" stroke-width="1.6"/>
+<text x="110" y="66.09" font-size="12.4" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">Debug Module / кластер</text>
+<polyline points="110,80 110,720" fill="none" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="203.94" y="44" width="184" height="36" rx="6" fill="#e6eefb" stroke="#2a5db0" stroke-width="1.6"/>
+<text x="295.94" y="66.09" font-size="12.4" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">CoreResetCtrl</text>
+<polyline points="295.94,80 295.94,720" fill="none" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="389.89" y="44" width="184" height="36" rx="6" fill="#e6eefb" stroke="#2a5db0" stroke-width="1.6"/>
+<text x="481.89" y="66.09" font-size="12.4" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">DCache (L1D)</text>
+<polyline points="481.89,80 481.89,720" fill="none" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="575.83" y="44" width="184" height="36" rx="6" fill="#e6eefb" stroke="#2a5db0" stroke-width="1.6"/>
+<text x="667.83" y="66.09" font-size="12.4" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейты</text>
+<polyline points="667.83,80 667.83,720" fill="none" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="761.78" y="44" width="184" height="36" rx="6" fill="#e6eefb" stroke="#2a5db0" stroke-width="1.6"/>
+<text x="853.78" y="66.09" font-size="12.4" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">L2 / HN</text>
+<polyline points="853.78,80 853.78,720" fill="none" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="8" y="96" width="947.78" height="24" rx="6" fill="#e6e8eb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="481.89" y="112.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">1. запрос и sQuiesce: DCache заблокирована и доводит начатое</text>
+<polyline points="110,136 295.94,136" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="295.94,136 289.31,133.2 289.31,138.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="295.94,164 667.83,164" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="667.83,164 661.2,161.2 661.2,166.8" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polyline points="295.94,192 481.89,192" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="481.89,192 475.26,189.2 475.26,194.8" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polyline points="853.78,220 481.89,220" fill="none" stroke="#1f7a35" stroke-width="1.8"/>
+<polygon points="481.89,220 488.52,222.8 488.52,217.2" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.6"/>
+<polyline points="481.89,248 853.78,248" fill="none" stroke="#1f7a35" stroke-width="1.8"/>
+<polygon points="853.78,248 847.15,245.2 847.15,250.8" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.6"/>
+<polyline points="481.89,276 295.94,276" fill="none" stroke="#6b3fa0" stroke-width="1.8" stroke-dasharray="4 4"/>
+<polygon points="295.94,276 302.58,278.8 302.58,273.2" fill="#6b3fa0" stroke="#6b3fa0" stroke-width="0.6"/>
+<rect x="8" y="296" width="947.78" height="24" rx="6" fill="#e6e8eb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="481.89" y="312.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">2. sDrain: A и B l1d закрыты</text>
+<polyline points="295.94,336 667.83,336" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="667.83,336 661.2,333.2 661.2,338.8" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polyline points="853.78,364 667.83,364" fill="none" stroke="#1f7a35" stroke-width="1.8" stroke-dasharray="6 4"/>
+<polygon points="667.83,364 674.47,366.8 674.47,361.2" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.6"/>
+<polyline points="481.89,392 295.94,392" fill="none" stroke="#6b3fa0" stroke-width="1.8" stroke-dasharray="4 4"/>
+<polygon points="295.94,392 302.58,394.8 302.58,389.2" fill="#6b3fa0" stroke="#6b3fa0" stroke-width="0.6"/>
+<rect x="8" y="412" width="947.78" height="24" rx="6" fill="#e6e8eb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="481.89" y="428.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">3. sIso: ровно один такт, изоляция есть, сброса нет</text>
+<polyline points="295.94,452 667.83,452" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="667.83,452 661.2,449.2 661.2,454.8" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polyline points="295.94,480 481.89,480" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="481.89,480 475.26,477.2 475.26,482.8" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<rect x="8" y="500" width="947.78" height="24" rx="6" fill="#e6e8eb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="481.89" y="516.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">4. sReset (не меньше 100 тактов и пока держат запрос)</text>
+<rect x="171.39" y="530" width="249.1" height="22" rx="6" fill="#ffffff" stroke="#b3261e" stroke-width="1.6"/>
+<text x="295.94" y="544.76" font-size="11.4" fill="#1f2328" text-anchor="middle" xml:space="preserve">coreReset = 1; meta, error, теги целы</text>
+<polyline points="853.78,568 667.83,568" fill="none" stroke="#1f7a35" stroke-width="1.8" stroke-dasharray="6 4"/>
+<polygon points="667.83,568 674.47,570.8 674.47,565.2" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.6"/>
+<rect x="8" y="588" width="947.78" height="24" rx="6" fill="#e6e8eb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="481.89" y="604.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">5. sRelease и выход</text>
+<rect x="199.74" y="618" width="192.4" height="22" rx="6" fill="#ffffff" stroke="#b3261e" stroke-width="1.6"/>
+<text x="295.94" y="632.76" font-size="11.4" fill="#1f2328" text-anchor="middle" xml:space="preserve">coreReset = 0; ждёт frontend</text>
+<polyline points="295.94,656 667.83,656" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="667.83,656 661.2,653.2 661.2,658.8" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polyline points="667.83,684 481.89,684" fill="none" stroke="#1f7a35" stroke-width="1.8"/>
+<polygon points="481.89,684 488.52,686.8 488.52,681.2" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.6"/>
+<polyline points="481.89,712 853.78,712" fill="none" stroke="#1f7a35" stroke-width="1.8"/>
+<polygon points="853.78,712 847.15,709.2 847.15,714.8" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.6"/>
+<text x="202.97" y="129.6" font-size="11.8" fill="#2a5db0" text-anchor="middle" xml:space="preserve">запрос = 1; busy = 1</text>
+<text x="481.89" y="157.6" font-size="11.8" fill="#b3261e" text-anchor="middle" xml:space="preserve">A l1i, ptw, i_mmio, d_mmio закрыт</text>
+<text x="388.92" y="185.6" font-size="11.8" fill="#b3261e" text-anchor="middle" xml:space="preserve">block: нет store, AMO, CMO, новых промахов</text>
+<text x="667.83" y="213.6" font-size="11.8" fill="#1f7a35" text-anchor="middle" xml:space="preserve">Probe (B открыт); Grant, ReleaseAck начатого</text>
+<text x="667.83" y="241.6" font-size="11.8" fill="#1f7a35" text-anchor="middle" xml:space="preserve">ProbeAck(Data), GrantAck, Release(Data)</text>
+<text x="388.92" y="269.6" font-size="11.8" fill="#6b3fa0" text-anchor="middle" xml:space="preserve">missIdle; гейты: earlyQuiet</text>
+<text x="481.89" y="329.6" font-size="11.8" fill="#b3261e" text-anchor="middle" xml:space="preserve">drain = 1</text>
+<text x="760.81" y="357.6" font-size="11.8" fill="#1f7a35" text-anchor="middle" xml:space="preserve">Probe предложен: не взят, ждёт</text>
+<text x="388.92" y="385.6" font-size="11.8" fill="#6b3fa0" text-anchor="middle" xml:space="preserve">idle; гейты: gatesQuiet</text>
+<text x="481.89" y="445.6" font-size="11.8" fill="#b3261e" text-anchor="middle" xml:space="preserve">isolate = 1: все каналы всех гейтов закрыты</text>
+<text x="388.92" y="473.6" font-size="11.8" fill="#b3261e" text-anchor="middle" xml:space="preserve">freeze = 1: нет обращений к массивам</text>
+<text x="760.81" y="561.6" font-size="11.8" fill="#1f7a35" text-anchor="middle" xml:space="preserve">Probe к строке L1D ждёт в L2 (снуп HN ждёт)</text>
+<text x="481.89" y="649.6" font-size="11.8" fill="#b3261e" text-anchor="middle" xml:space="preserve">isolate = drain = 0; busy = 0</text>
+<text x="574.86" y="677.6" font-size="11.8" fill="#1f7a35" text-anchor="middle" xml:space="preserve">удержанный Probe доходит до DCache</text>
+<text x="667.83" y="705.6" font-size="11.8" fill="#1f7a35" text-anchor="middle" xml:space="preserve">ProbeAck(Data) из сохранённой L1D</text>
+</svg>

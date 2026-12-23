@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="690" viewBox="0 0 964 690" font-family="Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif">
+<title>tile_structure</title>
+<rect width="964" height="690" fill="#ffffff"/>
+<rect x="0" y="10" width="300" height="540" rx="6" fill="#ffffff" stroke="#b3261e" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="150" y="34" font-size="14.4" fill="#b3261e" text-anchor="middle" font-weight="bold" xml:space="preserve">XSCore: домен сброса ядра</text>
+<rect x="16" y="44" width="268" height="62" rx="6" fill="#f0f1f3" stroke="#6b7280" stroke-width="1.6"/>
+<text x="150" y="71.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Frontend: ICache</text>
+<text x="150" y="87.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Get на l1i</text>
+<rect x="16" y="120" width="268" height="62" rx="6" fill="#f0f1f3" stroke="#6b7280" stroke-width="1.6"/>
+<text x="150" y="147.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Frontend: выборка из MMIO</text>
+<text x="150" y="163.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Get на i_mmio</text>
+<rect x="16" y="196" width="268" height="62" rx="6" fill="#f0f1f3" stroke="#6b7280" stroke-width="1.6"/>
+<text x="150" y="223.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">MemBlock: PTW / L2TLB</text>
+<text x="150" y="239.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Get на ptw</text>
+<rect x="16" y="272" width="268" height="62" rx="6" fill="#f0f1f3" stroke="#6b7280" stroke-width="1.6"/>
+<text x="150" y="299.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Uncache (MMIO данных)</text>
+<text x="150" y="315.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">запросы на d_mmio</text>
+<rect x="16" y="348" width="268" height="62" rx="6" fill="#f0f1f3" stroke="#6b7280" stroke-width="1.6"/>
+<text x="150" y="375.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">Регистры ICache ctrl</text>
+<text x="150" y="391.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">менеджер в ядре</text>
+<rect x="16" y="422" width="268" height="116" rx="6" fill="#e6eefb" stroke="#2a5db0" stroke-width="1.6"/>
+<text x="150" y="452.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">DCache (L1D): MainPipe,</text>
+<text x="150" y="468.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">MissQueue, WritebackQueue,</text>
+<text x="150" y="484.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">ProbeQueue</text>
+<text x="150" y="500.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">(KEEP: meta, error, теги —</text>
+<text x="150" y="516.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">на сбросе тайла)</text>
+<rect x="376" y="44" width="200" height="62" rx="6" fill="#fff1d9" stroke="#c77a0a" stroke-width="1.6"/>
+<text x="476" y="71.11" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейт l1i</text>
+<text x="476" y="87.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">early</text>
+<rect x="376" y="120" width="200" height="62" rx="6" fill="#fff1d9" stroke="#c77a0a" stroke-width="1.6"/>
+<text x="476" y="147.11" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейт i_mmio</text>
+<text x="476" y="163.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">early</text>
+<rect x="376" y="196" width="200" height="62" rx="6" fill="#fff1d9" stroke="#c77a0a" stroke-width="1.6"/>
+<text x="476" y="223.11" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейт ptw</text>
+<text x="476" y="239.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">early</text>
+<rect x="376" y="272" width="200" height="62" rx="6" fill="#fff1d9" stroke="#c77a0a" stroke-width="1.6"/>
+<text x="476" y="299.11" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейт d_mmio</text>
+<text x="476" y="315.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">early</text>
+<rect x="376" y="348" width="200" height="62" rx="6" fill="#fff1d9" stroke="#c77a0a" stroke-width="1.6"/>
+<text x="476" y="375.11" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейт icachectrl</text>
+<text x="476" y="391.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">не early; ядро = менеджер</text>
+<rect x="376" y="422" width="200" height="116" rx="6" fill="#fff1d9" stroke="#c77a0a" stroke-width="1.6"/>
+<text x="476" y="459.61" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">гейт l1d (TL-C)</text>
+<text x="476" y="476.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">не early;</text>
+<text x="476" y="492.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">answerProbes в FULL:</text>
+<text x="476" y="509.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">ProbeAck NtoN</text>
+<text x="476" y="34" font-size="14" fill="#c77a0a" text-anchor="middle" font-weight="bold" xml:space="preserve">домен тайла: TLQuiesceGate × 6</text>
+<rect x="660" y="10" width="304" height="540" rx="6" fill="#ffffff" stroke="#1f7a35" stroke-width="2"/>
+<text x="812" y="34" font-size="14.4" fill="#1f7a35" text-anchor="middle" font-weight="bold" xml:space="preserve">L2Top: работает всё время</text>
+<rect x="676" y="58" width="272" height="168" rx="6" fill="#e4f4e8" stroke="#1f7a35" stroke-width="1.6"/>
+<text x="812" y="121.61" font-size="13.2" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">CoupledL2</text>
+<text x="812" y="138.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">директория: состояние</text>
+<text x="812" y="154.61" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">и бит клиента</text>
+<text x="812" y="171.11" font-size="13.2" fill="#1f2328" text-anchor="middle" xml:space="preserve">MSHR, SinkC, SourceB</text>
+<rect x="676" y="246" width="272" height="164" rx="6" fill="#e4f4e8" stroke="#1f7a35" stroke-width="1.6"/>
+<text x="812" y="308.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">MMIO-крестовина и мост</text>
+<text x="812" y="324.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">MMIOBridge → CHI</text>
+<text x="812" y="340.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">адреса icachectrl → ядро</text>
+<text x="812" y="356.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">BEU: с ядром не сбрасывается</text>
+<rect x="676" y="434" width="272" height="100" rx="6" fill="#e4f4e8" stroke="#1f7a35" stroke-width="1.6"/>
+<text x="812" y="472.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">CHI-порт к HN</text>
+<text x="812" y="488.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">кредиты, LINKACTIVE</text>
+<text x="812" y="504.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">сброса не видят</text>
+<polyline points="284,76 376,76" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="376,76 369.37,73.2 369.37,78.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="284,76 290.63,78.8 290.63,73.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="284,152 376,152" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="376,152 369.37,149.2 369.37,154.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="284,152 290.63,154.8 290.63,149.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="284,228 376,228" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="376,228 369.37,225.2 369.37,230.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="284,228 290.63,230.8 290.63,225.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="284,304 376,304" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="376,304 369.37,301.2 369.37,306.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="284,304 290.63,306.8 290.63,301.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="284,380 376,380" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="376,380 369.37,377.2 369.37,382.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="284,380 290.63,382.8 290.63,377.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="284,480 376,480" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="376,480 369.37,477.2 369.37,482.8" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="284,480 290.63,482.8 290.63,477.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="576,76 660,98" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="660,98 654.3,93.61 652.87,99.03" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="576,76 581.7,80.39 583.13,74.97" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="576,152 660,310" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="660,310 659.36,302.83 654.41,305.46" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="576,152 576.64,159.17 581.59,156.54" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="576,228 660,166" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="660,166 653,167.68 656.33,172.19" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="576,228 583,226.32 579.67,221.81" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="576,304 660,350" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="660,350 655.53,344.36 652.84,349.27" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="576,304 580.47,309.64 583.16,304.73" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="576,480 660,130" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="660,130 655.73,135.79 661.18,137.1" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polygon points="576,480 580.27,474.21 574.82,472.9" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<polyline points="660,380 576,380" fill="none" stroke="#2a5db0" stroke-width="1.8"/>
+<polygon points="576,380 582.63,382.8 582.63,377.2" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.6"/>
+<rect x="192" y="562" width="556" height="124" rx="6" fill="#fdeaea" stroke="#b3261e" stroke-width="1.6"/>
+<text x="470" y="597.09" font-size="12.4" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">CoreResetCtrl (домен тайла)</text>
+<text x="470" y="612.59" font-size="12.4" fill="#1f2328" text-anchor="middle" xml:space="preserve">sIdle → sQuiesce → sDrain → sIso → sReset → sRelease</text>
+<text x="470" y="628.09" font-size="12.4" fill="#1f2328" text-anchor="middle" xml:space="preserve">выходы: busy, drain, isolate, coreReset</text>
+<text x="470" y="643.59" font-size="12.4" fill="#1f2328" text-anchor="middle" xml:space="preserve">входы: req (3 синхронизатора), missIdle, idle,</text>
+<text x="470" y="659.09" font-size="12.4" fill="#1f2328" text-anchor="middle" xml:space="preserve">coreInReset, earlyQuiet, gatesQuiet</text>
+<polyline points="468,562 468,538" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="468,538 465.2,544.63 470.8,544.63" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polygon points="468,562 470.8,555.37 465.2,555.37" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<polyline points="192,624 168,624 168,550" fill="none" stroke="#b3261e" stroke-width="1.8"/>
+<polygon points="168,550 165.2,556.63 170.8,556.63" fill="#b3261e" stroke="#b3261e" stroke-width="0.6"/>
+<text x="8" y="574" font-size="11.2" fill="#b3261e" xml:space="preserve">coreReset → ResetGen</text>
+<text x="8" y="662" font-size="11.2" fill="#b3261e" xml:space="preserve">L1ResetIO: block, freeze ↓</text>
+<text x="8" y="678" font-size="11.2" fill="#b3261e" xml:space="preserve">missIdle, idle ↑</text>
+<rect x="772" y="570" width="192" height="112" rx="6" fill="#efe8f8" stroke="#6b3fa0" stroke-width="1.6"/>
+<text x="868" y="606.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">XSTile: mask()</text>
+<text x="868" y="622.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">всех прочих</text>
+<text x="868" y="638.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">выходов ядра</text>
+<text x="868" y="654.22" font-size="12.8" fill="#1f2328" text-anchor="middle" xml:space="preserve">по busy</text>
+<polyline points="748,626 772,626" fill="none" stroke="#6b3fa0" stroke-width="1.8"/>
+<polygon points="772,626 765.37,623.2 765.37,628.8" fill="#6b3fa0" stroke="#6b3fa0" stroke-width="0.6"/>
+<text x="330" y="472" font-size="11.2" fill="#2a5db0" text-anchor="middle" xml:space="preserve">ABCDE</text>
+<text x="480" y="556" font-size="11.2" fill="#b3261e" xml:space="preserve">block, isolate ↓   quiet ↑</text>
+</svg>

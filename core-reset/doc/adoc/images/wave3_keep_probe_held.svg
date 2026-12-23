@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="395" viewBox="0 0 964 395" font-family="Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif">
+<title>wave3_keep_probe_held</title>
+<rect width="964" height="395" fill="#ffffff"/>
+<polyline points="316,56 316,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="316" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83017</text>
+<polyline points="360.24,56 360.24,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="360.24" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83027</text>
+<polyline points="404.48,56 404.48,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="404.48" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83037</text>
+<polyline points="448.72,56 448.72,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="448.72" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83047</text>
+<polyline points="492.96,56 492.96,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="492.96" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83057</text>
+<polyline points="537.2,56 537.2,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="537.2" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83067</text>
+<polyline points="581.44,56 581.44,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="581.44" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83077</text>
+<polyline points="625.68,56 625.68,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="625.68" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83087</text>
+<polyline points="669.92,56 669.92,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="669.92" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83097</text>
+<polyline points="714.16,56 714.16,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="714.16" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83107</text>
+<polyline points="758.4,56 758.4,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="758.4" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83117</text>
+<polyline points="802.64,56 802.64,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="802.64" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83127</text>
+<polyline points="846.88,56 846.88,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="846.88" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83137</text>
+<polyline points="891.12,56 891.12,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="891.12" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83147</text>
+<polyline points="935.36,56 935.36,48" fill="none" stroke="#6b7280" stroke-width="0.8"/>
+<text x="935.36" y="42" font-size="10.8" fill="#6b7280" text-anchor="middle" xml:space="preserve">83157</text>
+<text x="4" y="16" font-size="14" fill="#1f2328" font-weight="bold" xml:space="preserve">KEEP, SCEN 6, seed 1, случай 4: Probe toN грязной строки в первом такте sDrain</text>
+<text x="4" y="42" font-size="10.8" fill="#6b7280" xml:space="preserve">такт тестбенча</text>
+<text x="306" y="89" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">состояние CoreResetCtrl</text>
+<polyline points="316,98 955.78,98" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="74" width="22.12" height="22" fill="#e4f4e8" stroke="#6b7280" stroke-width="0.8"/>
+<rect x="338.12" y="74" width="4.42" height="22" fill="#e6eefb" stroke="#6b7280" stroke-width="0.8"/>
+<rect x="342.54" y="74" width="4.42" height="22" fill="#fff1d9" stroke="#6b7280" stroke-width="0.8"/>
+<rect x="346.97" y="74" width="4.42" height="22" fill="#efe8f8" stroke="#6b7280" stroke-width="0.8"/>
+<rect x="351.39" y="74" width="446.82" height="22" fill="#fdeaea" stroke="#6b7280" stroke-width="0.8"/>
+<text x="574.8" y="90.4" font-size="11.6" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sReset</text>
+<rect x="798.21" y="74" width="30.97" height="22" fill="#efe8f8" stroke="#6b7280" stroke-width="0.8"/>
+<rect x="829.18" y="74" width="110.6" height="22" fill="#e4f4e8" stroke="#6b7280" stroke-width="0.8"/>
+<text x="884.48" y="90.4" font-size="11.6" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sIdle</text>
+<text x="306" y="120" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">busy</text>
+<polyline points="316,129 955.78,129" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="124.2" width="22.12" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="338.12" y="107" width="491.06" height="19" fill="#b3261e" stroke="#b3261e" stroke-width="0.4"/>
+<rect x="829.18" y="124.2" width="110.6" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="151" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">drain</text>
+<polyline points="316,160 955.78,160" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="155.2" width="26.54" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="342.54" y="138" width="4.42" height="19" fill="#b3261e" stroke="#b3261e" stroke-width="0.4"/>
+<rect x="346.97" y="155.2" width="592.81" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="182" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">isolate = freeze</text>
+<polyline points="316,191 955.78,191" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="186.2" width="30.97" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="346.97" y="169" width="482.21" height="19" fill="#6b3fa0" stroke="#6b3fa0" stroke-width="0.4"/>
+<rect x="829.18" y="186.2" width="110.6" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="213" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">coreReset</text>
+<polyline points="316,222 955.78,222" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="217.2" width="35.39" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="351.39" y="200" width="446.82" height="19" fill="#b3261e" stroke="#b3261e" stroke-width="0.4"/>
+<rect x="798.21" y="217.2" width="141.57" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="244" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">resetInFrontend</text>
+<polyline points="316,253 955.78,253" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="248.2" width="35.39" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="351.39" y="231" width="473.36" height="19" fill="#c77a0a" stroke="#c77a0a" stroke-width="0.4"/>
+<rect x="824.76" y="248.2" width="115.02" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="275" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">B: Probe у L2 (не принят / принят)</text>
+<polyline points="316,284 955.78,284" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="279.2" width="26.54" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="342.54" y="262" width="486.64" height="19" fill="#f7c9c4" stroke="#b3261e" stroke-width="0.4"/>
+<rect x="829.18" y="262" width="4.42" height="19" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.4"/>
+<rect x="833.6" y="279.2" width="106.18" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="306" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">B на входе DCache (в сбросе скрыто)</text>
+<polyline points="316,315 955.78,315" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="316" y="310.2" width="517.6" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<rect x="833.6" y="293" width="4.42" height="19" fill="#2a5db0" stroke="#2a5db0" stroke-width="0.4"/>
+<rect x="838.03" y="310.2" width="101.75" height="1.8" fill="#dcdfe3" stroke="#dcdfe3" stroke-width="0.2"/>
+<text x="306" y="337" font-size="12.2" fill="#1f2328" text-anchor="end" xml:space="preserve">C к L2 (ответ на Probe)</text>
+<polyline points="316,346 955.78,346" fill="none" stroke="#dcdfe3" stroke-width="0.6"/>
+<rect x="895.54" y="322" width="8.85" height="22" fill="#1f7a35" stroke="#1f7a35" stroke-width="0.4"/>
+<text x="893.14" y="337.8" font-size="10.4" fill="#1f2328" text-anchor="end" xml:space="preserve">ProbeAckData</text>
+<polyline points="342.54,347 342.54,60" fill="none" stroke="#6b7280" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="345.54" y="385" font-size="11.2" fill="#6b7280" xml:space="preserve">sDrain</text>
+<polyline points="346.97,347 346.97,60" fill="none" stroke="#6b3fa0" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="349.97" y="371" font-size="11.2" fill="#6b3fa0" xml:space="preserve">sIso</text>
+<polyline points="351.39,347 351.39,60" fill="none" stroke="#b3261e" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="354.39" y="357" font-size="11.2" fill="#b3261e" xml:space="preserve">sReset</text>
+<polyline points="798.21,347 798.21,60" fill="none" stroke="#6b3fa0" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="801.21" y="385" font-size="11.2" fill="#6b3fa0" xml:space="preserve">sRelease</text>
+<polyline points="829.18,347 829.18,60" fill="none" stroke="#1f7a35" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="832.18" y="371" font-size="11.2" fill="#1f7a35" xml:space="preserve">sIdle</text>
+<polyline points="895.54,347 895.54,60" fill="none" stroke="#1f7a35" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="892.54" y="357" font-size="11.2" fill="#1f7a35" text-anchor="end" xml:space="preserve">ProbeAckData</text>
+</svg>

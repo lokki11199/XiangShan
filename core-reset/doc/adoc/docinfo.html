@@ -1,0 +1,21 @@
+<style>
+/* styles of the AsciiDoc version; the document is complete without them */
+.tlref, span.tlref mark { color: #1b7a2f; background: none; }
+p code, td code, li code, .title code { color: #8b1a1a; }
+.paragraph.small p { font-size: 0.85em; }
+.paragraph.subtitle p { color: #656d76; font-size: 1.15em; }
+.paragraph.figcap p { color: #656d76; font-size: 0.85em; }
+.admonitionblock > table { width: 100%; }
+.admonitionblock td.content { padding-top: 0.4em; padding-bottom: 0.4em; }
+.admonitionblock.note td.content { background: #eef4fb; border-left: 4px solid #8fb0d8; }
+.admonitionblock.warning td.content { background: #fff4e0; border-left: 4px solid #e0a040; }
+.admonitionblock.caution td.content { background: #fdeaea; border-left: 4px solid #d06060; }
+.admonitionblock.redbox td.content { background: #ffe3e3; border: 4px solid #c01818; padding: 0 1.1em 0.6em; }
+.admonitionblock.redbox td.content > .title { background: #c01818; color: #fff; font-style: normal; font-weight: bold;
+  font-size: 1.25em; margin: 0 -0.9em 0.6em; padding: 0.35em 0.9em; }
+.imageblock img { max-width: 100%; height: auto; }
+/* the icons of :icons: font come from the network: plain characters instead */
+.admonitionblock td.icon [class^="fa icon-"]::before { font-family: sans-serif; font-style: normal; content: "i"; }
+.admonitionblock td.icon [class="fa icon-warning"]::before { content: "\26A0"; }
+.admonitionblock td.icon [class="fa icon-caution"]::before { content: "!"; }
+</style>

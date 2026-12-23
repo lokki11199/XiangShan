@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="524" viewBox="0 0 964 524" font-family="Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif">
+<title>phases_timeline</title>
+<rect width="964" height="524" fill="#ffffff"/>
+<rect x="224" y="2" width="83.37" height="28" rx="6" fill="#e4f4e8" stroke="#6b7280" stroke-width="1.6"/>
+<text x="265.68" y="20.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sIdle</text>
+<rect x="307.37" y="2" width="162.1" height="28" rx="6" fill="#e6eefb" stroke="#6b7280" stroke-width="1.6"/>
+<text x="388.42" y="20.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sQuiesce</text>
+<rect x="469.47" y="2" width="92.63" height="28" rx="6" fill="#fff1d9" stroke="#6b7280" stroke-width="1.6"/>
+<text x="515.79" y="20.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sDrain</text>
+<rect x="562.1" y="2" width="60.21" height="28" rx="6" fill="#efe8f8" stroke="#6b7280" stroke-width="1.6"/>
+<text x="592.21" y="20.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sIso</text>
+<rect x="622.31" y="2" width="231.58" height="28" rx="6" fill="#fdeaea" stroke="#6b7280" stroke-width="1.6"/>
+<text x="738.1" y="20.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sReset</text>
+<rect x="853.89" y="2" width="101.89" height="28" rx="6" fill="#efe8f8" stroke="#6b7280" stroke-width="1.6"/>
+<text x="904.83" y="20.22" font-size="12.8" fill="#1f2328" text-anchor="middle" font-weight="bold" xml:space="preserve">sRelease</text>
+<text x="216" y="64" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">A l1i, ptw, i_mmio, d_mmio</text>
+<rect x="225" y="38" width="81.37" height="36" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="265.68" y="59.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">открыт</text>
+<rect x="308.37" y="38" width="646.41" height="36" rx="6" fill="#fdeaea" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="631.57" y="59.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">закрыт (block = busy)</text>
+<text x="216" y="112" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">A l1d, A icachectrl</text>
+<rect x="225" y="86" width="243.47" height="36" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="346.74" y="107.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">открыт</text>
+<rect x="470.47" y="86" width="484.31" height="36" rx="6" fill="#fdeaea" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="712.62" y="107.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">закрыт (drain, потом isolate)</text>
+<text x="216" y="160" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">B (Probe), FULL</text>
+<rect x="225" y="134" width="243.47" height="36" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="346.74" y="155.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">открыт</text>
+<rect x="470.47" y="134" width="90.63" height="36" rx="6" fill="#fff1d9" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="515.79" y="155.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">держится</text>
+<rect x="563.1" y="134" width="391.68" height="36" rx="6" fill="#efe8f8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="758.94" y="155.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">гейт: ProbeAck NtoN</text>
+<text x="216" y="208" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">B (Probe), KEEP</text>
+<rect x="225" y="182" width="243.47" height="36" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="346.74" y="203.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">открыт</text>
+<rect x="470.47" y="182" width="484.31" height="36" rx="6" fill="#fff1d9" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="712.62" y="203.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">держится в L2</text>
+<text x="216" y="256" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">DCache</text>
+<rect x="225" y="230" width="81.37" height="36" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="265.68" y="251.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">работает</text>
+<rect x="308.37" y="230" width="312.94" height="36" rx="6" fill="#e6eefb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="464.84" y="251.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">block = busy</text>
+<rect x="623.31" y="230" width="229.58" height="36" rx="6" fill="#fdeaea" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="738.1" y="251.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">в сбросе</text>
+<rect x="854.89" y="230" width="99.89" height="36" rx="6" fill="#fff1d9" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="904.83" y="251.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">выход</text>
+<text x="216" y="304" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">ядро</text>
+<rect x="225" y="278" width="81.37" height="36" rx="6" fill="#e4f4e8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="265.68" y="299.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">работает</text>
+<rect x="308.37" y="278" width="312.94" height="36" rx="6" fill="#e6eefb" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="464.84" y="299.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">работает, наружу нового нет</text>
+<rect x="623.31" y="278" width="229.58" height="36" rx="6" fill="#fdeaea" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="738.1" y="299.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">в сбросе</text>
+<rect x="854.89" y="278" width="99.89" height="36" rx="6" fill="#fff1d9" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="904.83" y="299.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">выход</text>
+<text x="216" y="352" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">busy = hartIsInReset, маски</text>
+<rect x="225" y="326" width="81.37" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="265.68" y="347.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">0</text>
+<rect x="308.37" y="326" width="646.41" height="36" rx="6" fill="#efe8f8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="631.57" y="347.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">1</text>
+<text x="216" y="400" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">isolate = freeze (KEEP)</text>
+<rect x="225" y="374" width="336.1" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="393.05" y="395.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">0</text>
+<rect x="563.1" y="374" width="391.68" height="36" rx="6" fill="#efe8f8" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="758.94" y="395.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">1</text>
+<text x="216" y="448" font-size="12.4" fill="#1f2328" text-anchor="end" xml:space="preserve">условие выхода</text>
+<rect x="308.37" y="422" width="160.1" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="388.42" y="443.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">missIdle &amp;&amp; earlyQuiet</text>
+<rect x="470.47" y="422" width="90.63" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="515.79" y="443.01" font-size="9.14" fill="#1f2328" text-anchor="middle" xml:space="preserve">gatesQuiet &amp;&amp; idle</text>
+<rect x="563.1" y="422" width="58.21" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="592.21" y="443.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">1 такт</text>
+<rect x="623.31" y="422" width="229.58" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="738.1" y="443.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">&gt;= 100 &amp;&amp; !req</text>
+<rect x="854.89" y="422" width="99.89" height="36" rx="6" fill="#f0f1f3" stroke="#d5d8dc" stroke-width="1.6"/>
+<text x="904.83" y="443.63" font-size="11" fill="#1f2328" text-anchor="middle" xml:space="preserve">frontend</text>
+<text x="481.89" y="516" font-size="12" fill="#6b7280" text-anchor="middle" xml:space="preserve">ширина столбцов условная; sReset длится не меньше rstCycles + 1 тактов и до снятия запроса</text>
+</svg>

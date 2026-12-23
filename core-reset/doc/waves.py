@@ -1,10 +1,11 @@
 """Timing diagrams (section 7.8) drawn from the small VCD files made by make_waves.sh (vcd.py reads them)."""
 import os
 
-from reportlab.graphics.shapes import Drawing, Line, Rect, String
 from reportlab.lib import colors
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
 import vcd
+from figrec import Fig
 from pdflib import CONTENT_W, P, cap, box, ROOT
 
 WDIR = os.path.join(ROOT, 'core-reset', 'verification', 'build', 'waves')
@@ -43,10 +44,10 @@ class Rows:
         self.notes = []
 
     def cx(self, i):          # left edge of cycle i
-        return self.lw + (self.W - self.lw - 4) * (i - self.c0) / float(self.n)
+        return self.lw + (self.W - self.lw - 12) * (i - self.c0) / float(self.n)       # 12: the last tick label fits
 
     def cw(self):
-        return (self.W - self.lw - 4) / float(self.n)
+        return (self.W - self.lw - 12) / float(self.n)
 
     def bit(self, label, f, color='#2a5db0'):
         self.items.append(('bit', label, f, color))
@@ -73,24 +74,26 @@ class Rows:
         head = 30
         foot = 28 + (10 * len(self.notes))
         H = head + n_rows * (self.rh + 3) + foot
-        d = Drawing(self.W, H)
+        d = Fig(self.W, H)
         # ruler
         y_top = H - head
         step = self.tick or (1 if self.n <= 40 else 5 if self.n <= 120 else 10 if self.n <= 200 else 20)
         absn = self.w['cyc_tb']
+        d.group = 'ruler'
         for i in range(self.c0, self.c1 + 1):
             x = self.cx(i)
             if (i - self.c0) % step == 0:
-                d.add(Line(x, y_top + 2, x, y_top + 6, strokeColor=GREY, strokeWidth=0.4))
+                d.path([(x, y_top + 2), (x, y_top + 6)], GREY, 0.4)
                 lab = absn[i] if i < len(absn) and absn[i] is not None else i
-                d.add(String(x, y_top + 9, str(lab), fontName=F, fontSize=5.4, fillColor=GREY, textAnchor='middle'))
-        d.add(String(2, H - 8, self.title, fontName=FB, fontSize=7, fillColor=INK))
-        d.add(String(2, y_top + 9, 'такт тестбенча', fontName=F, fontSize=5.4, fillColor=GREY))
+                d.string(x, y_top + 9, str(lab), 5.4, 'middle', GREY)
+        d.string(2, H - 8, self.title, 7, color=INK, font=FB)
+        d.string(2, y_top + 9, 'такт тестбенча', 5.4, color=GREY)
         y = y_top - 2
         for kind, label, f, extra in self.items:
             y -= self.rh + 3
-            d.add(String(self.lw - 5, y + 3, label, fontName=F, fontSize=6.1, fillColor=INK, textAnchor='end'))
-            d.add(Line(self.lw, y - 1.5, self.W - 4, y - 1.5, strokeColor=LG, strokeWidth=0.3))
+            d.group = label
+            d.string(self.lw - 5, y + 3, label, 6.1, 'end', INK)
+            d.path([(self.lw, y - 1.5), (self.W - 4, y - 1.5)], LG, 0.3)
             cw = self.cw()
             if kind == 'bit':
                 col = colors.HexColor(extra)
@@ -98,9 +101,9 @@ class Rows:
                     v = f(i)
                     x = self.cx(i)
                     if v:
-                        d.add(Rect(x, y, cw, self.rh - 3, fillColor=col, strokeColor=col, strokeWidth=0.2))
+                        d.rect(x, y, cw, self.rh - 3, col, col, 0.2)
                     else:
-                        d.add(Rect(x, y, cw, 0.9, fillColor=LG, strokeColor=LG, strokeWidth=0.1))
+                        d.rect(x, y, cw, 0.9, LG, LG, 0.1)
             elif kind == 'state':
                 names, fills = extra
                 i = self.c0
@@ -112,11 +115,10 @@ class Rows:
                     x = self.cx(i)
                     wd = self.cx(j) - x
                     fl = colors.HexColor(fills[v]) if v is not None and v < len(fills) else colors.white
-                    d.add(Rect(x, y - 0.5, wd, self.rh - 1.5, fillColor=fl, strokeColor=GREY, strokeWidth=0.4))
+                    r = d.rect(x, y - 0.5, wd, self.rh - 1.5, fl, GREY, 0.4)
                     t = names[v] if v is not None and v < len(names) else '?'
                     if wd > len(t) * 3.3 + 2:
-                        d.add(String(x + wd / 2, y + 2.3, t, fontName=FB, fontSize=5.8, fillColor=INK,
-                                     textAnchor='middle'))
+                        d.string(x + wd / 2, y + 2.3, t, 5.8, 'middle', INK, FB, into=r)
                     i = j
             elif kind == 'bus':
                 fmt, color = extra
@@ -128,12 +130,10 @@ class Rows:
                         j += 1
                     x = self.cx(i)
                     wd = self.cx(j) - x
-                    d.add(Rect(x, y - 0.5, wd, self.rh - 1.5, fillColor=colors.HexColor('#f0f1f3'),
-                               strokeColor=colors.HexColor(color), strokeWidth=0.4))
+                    r = d.rect(x, y - 0.5, wd, self.rh - 1.5, colors.HexColor('#f0f1f3'), colors.HexColor(color), 0.4)
                     t = fmt(v) if v is not None else 'x'
                     if wd > len(t) * 3.2 + 1.5:
-                        d.add(String(x + wd / 2, y + 2.3, t, fontName=F, fontSize=5.8, fillColor=INK,
-                                     textAnchor='middle'))
+                        d.string(x + wd / 2, y + 2.3, t, 5.8, 'middle', INK, into=r)
                     i = j
             elif kind == 'ev':
                 for i in range(self.c0, self.c1):
@@ -141,39 +141,43 @@ class Rows:
                     if r:
                         t, col = r
                         x = self.cx(i)
-                        d.add(Rect(x, y - 0.5, max(cw, 1.2), self.rh - 1.5, fillColor=colors.HexColor(col),
-                                   strokeColor=colors.HexColor(col), strokeWidth=0.2))
+                        d.rect(x, y - 0.5, max(cw, 1.2), self.rh - 1.5, colors.HexColor(col), colors.HexColor(col), 0.2)
                         pr = f(i - 1) if i > self.c0 else None
                         if t and not (pr and pr[0] == t):
-                            d.add(String(x + cw + 1.2, y + 2.6, t, fontName=F, fontSize=5.2, fillColor=INK))
+                            j = i + 1                                       # the label goes after the whole burst
+                            while j < self.c1 and f(j) and f(j)[0] == t:
+                                j += 1
+                            end = self.cx(j)
+                            left = end + 1.2 + stringWidth(t, F, 5.2) > self.W       # no room on the right
+                            d.string(x - 1.2 if left else end + 1.2, y + 2.6, t, 5.2, 'end' if left else 'start', INK)
             elif kind == 'hold':
                 f_off, f_taken = f
                 col = colors.HexColor(extra)
                 for i in range(self.c0, self.c1):
                     x = self.cx(i)
                     if f_taken(i):
-                        d.add(Rect(x, y, cw, self.rh - 3, fillColor=colors.HexColor('#1f7a35'),
-                                   strokeColor=colors.HexColor('#1f7a35'), strokeWidth=0.2))
+                        d.rect(x, y, cw, self.rh - 3, colors.HexColor('#1f7a35'), colors.HexColor('#1f7a35'), 0.2)
                     elif f_off(i):
-                        d.add(Rect(x, y, cw, self.rh - 3, fillColor=colors.HexColor('#f7c9c4'), strokeColor=col,
-                                   strokeWidth=0.2))
+                        r = d.rect(x, y, cw, self.rh - 3, colors.HexColor('#f7c9c4'), col, 0.2)
+                        r['merge'] = True                       # one segment in .drawio and .svg
                     else:
-                        d.add(Rect(x, y, cw, 0.9, fillColor=LG, strokeColor=LG, strokeWidth=0.1))
+                        d.rect(x, y, cw, 0.9, LG, LG, 0.1)
         # marks: vertical dashed guides with a label at the bottom
         lastx, lev = -100, 0
         for i, text, col in sorted(self.marks):
             x = self.cx(i)
             lev = (lev + 1) % 3 if x - lastx < 55 else 0
             lastx = x
-            ln = Line(x, 24, x, y_top, strokeColor=colors.HexColor(col), strokeWidth=0.5)
-            ln.strokeDashArray = [2, 2]
-            d.add(ln)
-            d.add(String(x + 1.5, 5 + 7 * lev, text, fontName=F, fontSize=5.6, fillColor=colors.HexColor(col)))
+            d.group = 'mark %d %s' % (i, text)
+            d.path([(x, 24), (x, y_top)], colors.HexColor(col), 0.5, [2, 2])
+            left = x + 1.5 + stringWidth(text, F, 5.6) > self.W
+            d.string(x - 1.5 if left else x + 1.5, 5 + 7 * lev, text, 5.6, 'end' if left else 'start', colors.HexColor(col))
+        d.group = None
         yy = 4
         for t in reversed(self.notes):
-            d.add(String(2, yy, t, fontName=F, fontSize=5.6, fillColor=GREY))
+            d.string(2, yy, t, 5.6, color=GREY)
             yy += 8
-        return d
+        return d.d
 
 
 def _c_event(w):
